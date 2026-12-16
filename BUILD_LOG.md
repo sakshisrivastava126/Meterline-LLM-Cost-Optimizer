@@ -11,6 +11,7 @@
 - Added prices for 16 models (for 6 different providers) – verifying each price against the relevant provider’s web site.
 - Pricing information was collated into a separate PRICING_SOURCES.md file.
 - Published to Vercel – https://meterline-llm-cost-optimizer-three.vercel.app
+- Started customer outreach on LinkedIn: sent call requests to people who pay for LLM APIs; one founder agreed and is scheduling a call
 
 **Learned:**
 - LLM prices vary in more ways than simply by the number of input/output tokens. For example DeepSeek applies a x2 premium during certain busy periods. Groq also provides a bulk pricing discount which does not combine with their cache discount. And from 2027-01-12 Gemini 4 alters its cache policy. Rather than ‘flattening’ these details I have defined new typed properties to capture them – as the cost calculation process must recognise them.
