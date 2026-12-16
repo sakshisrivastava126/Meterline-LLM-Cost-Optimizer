@@ -2,7 +2,7 @@
 
 LLM Cost Optimizer is a free calculator that shows engineering teams how much they could save on their LLM API bill: switching to cheaper models that still meet their quality bar, prompt caching, batch pricing, and routing easy requests to a small model. It's built for founders and engineering leads at early-stage startups whose LLM spend is growing faster than anyone has time to manage.
 
-- **Live app:** _coming soon_
+- **Live app:** https://meterline-llm-cost-optimizer-three.vercel.app
 - **Demo video:** _coming soon_
 
 ## Screenshots
