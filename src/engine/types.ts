@@ -29,17 +29,65 @@ export type ModelPrice = {
   inputPerMTok: number;
   /** USD per 1M output tokens (standard, non-batch). */
   outputPerMTok: number;
-  /** USD per 1M tokens written to the prompt cache; null if the provider has no cache-write charge or no caching. */
+  /**
+   * USD per 1M tokens written to the prompt cache.
+   * null = no separate write price (writes billed as normal input, e.g. automatic caching), or no caching,
+   * or unverified (then the field is listed in `unverified`).
+   */
   cacheWritePerMTok: number | null;
-  /** USD per 1M tokens read from the prompt cache; null if the provider offers no prompt caching. */
+  /** USD per 1M tokens read from the prompt cache; null if no prompt caching (or unverified, see `unverified`). */
   cacheReadPerMTok: number | null;
-  /** Batch API discount as a fraction of list price (0.5 = 50% off); null if no batch API. */
+  /** Batch API discount as a fraction of list price (0.5 = 50% off); null if no batch API (or unverified). */
   batchDiscount: number | null;
+  /**
+   * Whether the batch discount applies on top of cache-read pricing. false = batch tokens are all
+   * billed at the batch rate, cached or not (Groq). Left undefined where the provider doesn't say;
+   * the cost engine must decide the default for undefined explicitly.
+   */
+  batchStacksWithCache?: boolean;
   /** Official pricing page the numbers were taken from. */
   sourceUrl: string;
   /** Date the prices were checked against `sourceUrl`, "YYYY-MM-DD". */
   checkedOn: string;
+  /**
+   * Higher rates that apply when a request's input exceeds a threshold. The top-level prices are the
+   * standard (shorter-prompt) rates; the engine can switch to these when avgInputTokens is above the threshold.
+   */
+  longContext?: LongContextPricing;
+  /**
+   * Cheaper rates during a provider's off-peak hours (DeepSeek-style). Top-level prices stay the
+   * peak rates; the window itself is described in `notes`. USD per 1M tokens.
+   */
+  offPeak?: OffPeakPricing;
+  /** Explicit-cache storage, USD per 1M cached tokens per hour (Gemini-style). Absent if not charged or not published. */
+  cacheStoragePerMTokHour?: number;
+  /**
+   * Fields set to null (or left out) because the official page was ambiguous. Lets code and tests tell
+   * "provider doesn't offer this" apart from "we couldn't confirm it". Each has a TODO(verify) in the data.
+   */
+  unverified?: readonly UnverifiableField[];
+  /** Pricing quirks the numbers alone don't capture (off-peak windows, stacking rules, upcoming changes). */
+  notes?: readonly string[];
 };
+
+/** Rates above a prompt-length threshold. USD per 1M tokens. */
+export type LongContextPricing = {
+  /** Applies when a request's input tokens exceed this number. */
+  aboveInputTokens: number;
+  inputPerMTok: number;
+  outputPerMTok: number;
+  cacheReadPerMTok: number | null;
+};
+
+/** Off-peak rates. USD per 1M tokens. */
+export type OffPeakPricing = {
+  inputPerMTok: number;
+  outputPerMTok: number;
+  cacheReadPerMTok: number | null;
+};
+
+/** ModelPrice fields that may be left unconfirmed pending a manual check. */
+export type UnverifiableField = "cacheWritePerMTok" | "cacheReadPerMTok" | "batchDiscount";
 
 /** What a workload line is used for; quality tiers are defined per task type. */
 export type TaskType = z.infer<typeof taskTypeSchema>;

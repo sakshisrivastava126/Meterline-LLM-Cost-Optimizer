@@ -69,3 +69,19 @@ export const workloadSchema = z
   .array(workloadLineSchema)
   .min(MIN_WORKLOAD_LINES)
   .max(MAX_WORKLOAD_LINES);
+
+/** The minimum a catalog entry needs for the model-exists check. */
+type CatalogModel = { id: string; provider: z.infer<typeof providerSchema> };
+
+/**
+ * Builds a stricter line schema that also checks `modelId` belongs to `provider` in the given catalog.
+ *
+ * The catalog is passed in rather than imported so the base schemas stay free of pricing data:
+ * tests can use a tiny fake catalog, and the LLM intake can validate shape first and model
+ * existence second, giving the user a precise error ("unknown model") instead of a generic one.
+ */
+export const workloadLineSchemaFor = (catalog: readonly CatalogModel[]) =>
+  workloadLineSchema.refine(
+    (line) => catalog.some((m) => m.id === line.modelId && m.provider === line.provider),
+    { message: "Unknown model for this provider", path: ["modelId"] },
+  );
