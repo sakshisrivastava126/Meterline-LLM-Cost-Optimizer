@@ -52,9 +52,7 @@ npm test
 
 ## Decisions
 
-Savings figures have to be reproducible and traceable to a pricing page, and an LLM can produce different numbers on each run. Using AI only to parse free text keeps each request cheap, keeps the engine fully unit-testable, and means the tool still works if the AI is switched off.
-
-1. **Deterministic cost engine, LLM only for intake.** {why}
+1. **Deterministic cost engine, LLM only for intake.** Savings figures have to be reproducible and traceable to a pricing page, and an LLM can produce different numbers on each run. Using AI only to parse free text keeps each request cheap, keeps the engine fully unit-testable, and means the tool still works if the AI is switched off.
 2. {decision}
 3. {decision}
 4. {decision}
