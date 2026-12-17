@@ -249,8 +249,21 @@ describe("calculateReport", () => {
       for (const r of l.levers) expect(r.savings).toBeGreaterThanOrEqual(0);
     }
     const byLever = Object.values(report.totals.savingsByLever).reduce((s, v) => s + v, 0);
-    const { currentMonthly, optimisedMonthly, monthlySavings, annualSavings } = report.totals;
+    const {
+      currentMonthly,
+      optimisedMonthly,
+      selfServeMonthlySavings,
+      committedMonthlySavings,
+      monthlySavings,
+      annualSavings,
+    } = report.totals;
     expect(Math.abs(byLever - (currentMonthly - optimisedMonthly))).toBeLessThan(0.005);
+    expect(
+      Math.abs(
+        selfServeMonthlySavings + committedMonthlySavings - (currentMonthly - optimisedMonthly),
+      ),
+    ).toBeLessThan(0.005);
+    expect(committedMonthlySavings).toBeCloseTo(report.totals.savingsByLever.committed, 10);
     expect(monthlySavings).toBeCloseTo(currentMonthly - optimisedMonthly, 10);
     expect(annualSavings).toBeCloseTo(monthlySavings * 12, 10);
     // Each lever fired somewhere, so the test really exercises all five.
@@ -381,18 +394,39 @@ describe("calculateReport", () => {
     expect(baseMonthlyCost(above, LONG, ASSUMPTIONS)).toBeCloseTo(4.4, 10);
   });
 
-  it("sets alreadyEfficient and highSavings at the right totals", () => {
-    // Only the 20% committed discount applies, so savings = 20% of current cost.
-    const withRequests = (requestsPerMonth: number) =>
-      calculateReport([line({ requestsPerMonth })], ctxWith()).flags;
-    // $320 → saves $64: neither flag.
-    expect(withRequests(100_000)).toEqual({ alreadyEfficient: false, highSavings: false });
-    // $240 → saves $48 < $50: already efficient.
-    expect(withRequests(75_000)).toEqual({ alreadyEfficient: true, highSavings: false });
-    // $5,120 → saves $1,024 > $1,000: high savings.
-    expect(withRequests(1_600_000)).toEqual({ alreadyEfficient: false, highSavings: true });
-    // $4,800 → saves $960: not high yet.
-    expect(withRequests(1_500_000).highSavings).toBe(false);
+  it("sets alreadyEfficient and highSavings from self-serve savings at the right totals", () => {
+    // Downgrade Mid → Small is the only self-serve lever. Per request: Mid (1000×2 + 200×6)/1M =
+    // $0.0032, Small (1000×0.5 + 200×1.5)/1M = $0.0008, so self-serve savings = requests × $0.0024.
+    // The 20% committed discount also applies but must not count towards either flag.
+    const withRequests = (requestsPerMonth: number) => {
+      const report = calculateReport(
+        [line({ requestsPerMonth })],
+        ctxWith({ good_enough: ["o-small"] }),
+      );
+      return { ...report.flags, selfServe: report.totals.selfServeMonthlySavings };
+    };
+    // 20,000 → $48 self-serve < $50: already efficient (total incl. committed would be $51.20).
+    expect(withRequests(20_000)).toMatchObject({ alreadyEfficient: true, highSavings: false });
+    expect(withRequests(20_000).selfServe).toBeCloseTo(48, 10);
+    // 25,000 → $60: neither flag.
+    expect(withRequests(25_000)).toMatchObject({ alreadyEfficient: false, highSavings: false });
+    // 400,000 → $960: not high yet (total incl. committed would be $1,024).
+    expect(withRequests(400_000)).toMatchObject({ alreadyEfficient: false, highSavings: false });
+    // 500,000 → $1,200 > $1,000: high savings.
+    expect(withRequests(500_000)).toMatchObject({ alreadyEfficient: false, highSavings: true });
+  });
+
+  it("flags a large workload with no self-serve savings as already efficient", () => {
+    // Small is already the cheapest eligible model, no repeated prefix, nothing deferrable.
+    // 1,000,000 × $0.0008 = $800/month; only the committed lever saves: 20% = $160 > $50.
+    const report = calculateReport(
+      [line({ modelId: "o-small", requestsPerMonth: 1_000_000 })],
+      ctxWith({ good_enough: ["o-mid", "o-small"] }),
+    );
+    expect(report.totals.selfServeMonthlySavings).toBe(0);
+    expect(report.totals.committedMonthlySavings).toBeCloseTo(160, 10);
+    expect(report.totals.monthlySavings).toBeCloseTo(160, 10);
+    expect(report.flags).toEqual({ alreadyEfficient: true, highSavings: false });
   });
 
   it("returns the five levers in order and the assumptions it used", () => {

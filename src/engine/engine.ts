@@ -485,18 +485,30 @@ export function calculateReport(lines: readonly WorkloadLine[], ctx: EngineConte
   const currentMonthly = lineReports.reduce((s, l) => s + l.currentMonthly, 0);
   const optimisedMonthly = lineReports.reduce((s, l) => s + l.optimisedMonthly, 0);
   const monthlySavings = currentMonthly - optimisedMonthly;
+  const committedMonthlySavings = savingsByLever.committed;
+  const selfServeMonthlySavings =
+    savingsByLever.downgrade +
+    savingsByLever.routing +
+    savingsByLever.caching +
+    savingsByLever.batch;
   return {
     lines: lineReports,
     totals: {
       currentMonthly,
       optimisedMonthly,
+      selfServeMonthlySavings,
+      committedMonthlySavings,
       monthlySavings,
       annualSavings: monthlySavings * 12,
       savingsByLever,
     },
+    // Flags use self-serve savings only. The brief says not to invent savings: the 20% committed
+    // discount is Meterline's offer, not an optimisation the user can make alone, so the UI shows it
+    // separately ("+ $X more with Meterline"). Counting it here would mark almost every workload
+    // over $250/month as worth optimising even when the user's setup is already efficient.
     flags: {
-      alreadyEfficient: monthlySavings < ctx.assumptions.minMeaningfulSavingsUsd,
-      highSavings: monthlySavings > ctx.assumptions.highSavingsUsd,
+      alreadyEfficient: selfServeMonthlySavings < ctx.assumptions.minMeaningfulSavingsUsd,
+      highSavings: selfServeMonthlySavings > ctx.assumptions.highSavingsUsd,
     },
     assumptions: ctx.assumptions,
   };

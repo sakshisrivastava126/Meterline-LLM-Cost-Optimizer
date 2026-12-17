@@ -144,9 +144,9 @@ export type EngineAssumptions = {
   minCacheablePrefixTokens: Readonly<Record<Provider, number>>;
   /** What `ModelPrice.batchStacksWithCache` means when a model leaves it undefined. */
   batchStacksWithCacheDefault: boolean;
-  /** Below this total monthly saving (USD) the report is flagged "already efficient". */
+  /** Below this self-serve monthly saving (USD) the report is flagged "already efficient". */
   minMeaningfulSavingsUsd: number;
-  /** Above this total monthly saving (USD) the report is flagged "high savings". */
+  /** Above this self-serve monthly saving (USD) the report is flagged "high savings". */
   highSavingsUsd: number;
 };
 
@@ -199,15 +199,21 @@ export type Report = {
   totals: {
     currentMonthly: number;
     optimisedMonthly: number;
+    /** Savings the user can make on their own: downgrade + routing + caching + batch. */
+    selfServeMonthlySavings: number;
+    /** Savings from Meterline's committed-capacity discount (the committed lever). */
+    committedMonthlySavings: number;
+    /** Total of both: selfServeMonthlySavings + committedMonthlySavings = current − optimised. */
     monthlySavings: number;
+    /** monthlySavings × 12. */
     annualSavings: number;
     /** Each lever's savings summed across lines; adds up to monthlySavings. */
     savingsByLever: Readonly<Record<LeverName, number>>;
   };
   flags: {
-    /** monthlySavings < assumptions.minMeaningfulSavingsUsd. */
+    /** selfServeMonthlySavings < assumptions.minMeaningfulSavingsUsd (committed discount excluded). */
     alreadyEfficient: boolean;
-    /** monthlySavings > assumptions.highSavingsUsd. */
+    /** selfServeMonthlySavings > assumptions.highSavingsUsd (committed discount excluded). */
     highSavings: boolean;
   };
   /** The assumptions this report was computed with, so the UI can show them. */
