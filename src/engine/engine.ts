@@ -9,6 +9,7 @@ import type {
   ModelRef,
   Provider,
   QualityRequirement,
+  QualityTier,
   Report,
   TaskType,
   WorkloadLine,
@@ -228,6 +229,9 @@ const ref = (m: ModelPrice): ModelRef => ({
   provider: m.provider,
   displayName: m.displayName,
 });
+
+/** Adds `qualityTier` only when known, so the field is absent rather than undefined. */
+const withTier = (qualityTier: QualityTier | undefined) => (qualityTier ? { qualityTier } : {});
 
 const pct = (share: number) => `${Math.round(share * 100)}%`;
 
@@ -460,6 +464,7 @@ function calculateLine(line: WorkloadLine, ctx: EngineContext): LineReport {
     options: options.slice(0, 3).map(({ model, cost }): ModelOption => ({
       ...ref(model),
       tierLevel: model.tierLevel,
+      ...withTier(ctx.qualityTierOf?.(model.id, line.taskType)),
       monthlyCost: cost,
     })),
     headline: (biggest ?? committedLever)?.reason ?? "No changes recommended.",

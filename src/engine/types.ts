@@ -14,6 +14,13 @@ import type { providerSchema, qualitySchema, taskTypeSchema, workloadLineSchema 
 /** An API provider we price. "groq" is the hosted open-weight provider. */
 export type Provider = z.infer<typeof providerSchema>;
 
+/**
+ * Cross-provider quality tier of a model for one task type (see MODEL_TIERS.md):
+ * frontier = best-in-class; strong = good enough for typical production use; basic = simple
+ * versions of the task only; not_recommended = documented weakness or no evidence.
+ */
+export type QualityTier = "frontier" | "strong" | "basic" | "not_recommended";
+
 /** A model's position within its own provider's lineup (not a cross-provider quality tier). */
 export type ModelTierLevel = "flagship" | "mid" | "small";
 
@@ -158,6 +165,8 @@ export type EngineContext = {
   catalog: readonly ModelPrice[];
   /** Ids of models good enough for this task at this quality bar (from MODEL_TIERS). */
   eligibleModels: (taskType: TaskType, quality: QualityRequirement) => readonly string[];
+  /** Optional: the quality tier of a model for a task type, shown next to the top-3 options. */
+  qualityTierOf?: (modelId: string, taskType: TaskType) => QualityTier | undefined;
   assumptions: EngineAssumptions;
 };
 
@@ -171,6 +180,8 @@ export type ModelRef = {
 /** One row of the "cheapest eligible models" comparison table. */
 export type ModelOption = ModelRef & {
   tierLevel: ModelTierLevel;
+  /** Quality tier for this line's task type (MODEL_TIERS.md), when the context provides one. */
+  qualityTier?: QualityTier;
   /** Monthly USD cost of this line's volumes on this model, before any other lever. */
   monthlyCost: number;
 };
