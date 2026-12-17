@@ -1,5 +1,5 @@
 import { MODELS } from "@/data/pricing";
-import { eligibleModels, TIERS } from "@/data/tiers";
+import { eligibleModels, tierInfo } from "@/data/tiers";
 import { DEFAULT_ASSUMPTIONS } from "./assumptions";
 import type { EngineContext } from "./types";
 
@@ -10,6 +10,6 @@ import type { EngineContext } from "./types";
 export const defaultContext: EngineContext = {
   catalog: MODELS,
   eligibleModels,
-  qualityTierOf: (modelId, taskType) => TIERS[modelId]?.[taskType].tier,
+  tierInfo,
   assumptions: DEFAULT_ASSUMPTIONS,
 };

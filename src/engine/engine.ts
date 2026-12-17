@@ -233,6 +233,82 @@ const ref = (m: ModelPrice): ModelRef => ({
 /** Adds `qualityTier` only when known, so the field is absent rather than undefined. */
 const withTier = (qualityTier: QualityTier | undefined) => (qualityTier ? { qualityTier } : {});
 
+/** Provider-specific notes shown on every option from that provider. */
+const PROVIDER_NOTES: Partial<Record<Provider, string>> = {
+  deepseek: "Hosted in China; check data-residency requirements.",
+};
+
+const TIER_RANK: Record<QualityTier, number> = {
+  frontier: 3,
+  strong: 2,
+  basic: 1,
+  not_recommended: 0,
+};
+
+type Candidate = { model: ModelPrice; cost: number };
+
+/** Costs closer than a billionth of a dollar (relative) are a tie: float noise, not a real difference. */
+const sameCost = (x: number, y: number) =>
+  Math.abs(x - y) <= 1e-9 * Math.max(1, Math.abs(x), Math.abs(y));
+
+/**
+ * Orders candidate models for a line: lowest cost first; on a cost tie prefer the current
+ * provider (no new API key or re-testing), then the higher quality tier, then catalog order.
+ * Shared by the downgrade lever, the routing lever and the top-3 options, so they always agree.
+ */
+function byPreference(current: ModelPrice, taskType: TaskType, ctx: EngineContext) {
+  const tierRank = (m: ModelPrice) => {
+    const tier = ctx.tierInfo?.(m.id, taskType)?.tier;
+    return tier ? TIER_RANK[tier] : -1;
+  };
+  const index = (m: ModelPrice) => ctx.catalog.indexOf(m);
+  return (x: Candidate, y: Candidate): number => {
+    if (!sameCost(x.cost, y.cost)) return x.cost - y.cost;
+    const xSame = x.model.provider === current.provider;
+    const ySame = y.model.provider === current.provider;
+    if (xSame !== ySame) return xSame ? -1 : 1;
+    const tierDiff = tierRank(y.model) - tierRank(x.model);
+    if (tierDiff !== 0) return tierDiff;
+    return index(x.model) - index(y.model);
+  };
+}
+
+/** "Switches from Anthropic to Google: ..." sentence, or "" when the provider stays the same. */
+function switchNote(from: ModelPrice, to: ModelPrice): string {
+  if (from.provider === to.provider) return "";
+  return ` Switches from ${PROVIDER_LABELS[from.provider]} to ${PROVIDER_LABELS[to.provider]}: needs a new API key and prompt re-testing.`;
+}
+
+/** One-line trade-off for a top-3 option, relative to the line's current model. */
+function tradeOffFor(
+  option: ModelPrice,
+  current: ModelPrice,
+  taskType: TaskType,
+  ctx: EngineContext,
+): string {
+  const parts: string[] = [];
+  const optionInfo = ctx.tierInfo?.(option.id, taskType);
+  const currentInfo = ctx.tierInfo?.(current.id, taskType);
+  const task = TASK_LABELS[taskType];
+  let tierPhrase = "";
+  if (optionInfo && currentInfo) {
+    const diff = TIER_RANK[optionInfo.tier] - TIER_RANK[currentInfo.tier];
+    const relation = diff === 0 ? "same tier" : diff < 0 ? "lower tier" : "higher tier";
+    tierPhrase = `, ${relation} for ${task}`;
+  }
+  if (option.id === current.id) {
+    parts.push("Your current model.");
+  } else if (option.provider === current.provider) {
+    parts.push(`Same provider${tierPhrase}.`);
+  } else {
+    const evidence = optionInfo?.evidence ? `; independent evidence: ${optionInfo.evidence}` : "";
+    parts.push(`Different provider (${PROVIDER_LABELS[option.provider]})${tierPhrase}${evidence}.`);
+  }
+  const note = PROVIDER_NOTES[option.provider];
+  if (note) parts.push(note);
+  return parts.join(" ");
+}
+
 const pct = (share: number) => `${Math.round(share * 100)}%`;
 
 const resolve = (ids: readonly string[], catalog: readonly ModelPrice[]): ModelPrice[] =>
@@ -267,11 +343,16 @@ function applyDowngrade(
 ): Step & { downgraded: boolean } {
   const best = options[0];
   const currentCost = baseMonthlyCost(line, current, ctx.assumptions);
-  if (best && best.model.id !== current.id && best.cost < currentCost) {
+  if (
+    best &&
+    best.model.id !== current.id &&
+    best.cost < currentCost &&
+    !sameCost(best.cost, currentCost)
+  ) {
     return {
       downgraded: true,
       config: { ...config, segments: config.segments.map((s) => ({ ...s, model: best.model })) },
-      reason: `Switched from ${current.displayName} to ${best.model.displayName}, the cheapest model that meets the ${QUALITY_LABELS[line.quality]} bar for ${TASK_LABELS[line.taskType]}.`,
+      reason: `Switched from ${current.displayName} to ${best.model.displayName}, the cheapest model that meets the ${QUALITY_LABELS[line.quality]} bar for ${TASK_LABELS[line.taskType]}.${switchNote(current, best.model)}`,
     };
   }
   return {
@@ -304,8 +385,8 @@ function applyRouting(
   const target = resolve(ctx.eligibleModels(line.taskType, "cheapest"), ctx.catalog)
     .filter((m) => m.provider === current.provider && m.id !== current.id)
     .map((m) => ({ model: m, cost: baseMonthlyCost(line, m, ctx.assumptions) }))
-    .filter((o) => o.cost < currentCost)
-    .sort((x, y) => x.cost - y.cost)[0];
+    .filter((o) => o.cost < currentCost && !sameCost(o.cost, currentCost))
+    .sort(byPreference(current, line.taskType, ctx))[0];
   if (!target || share <= 0) {
     return {
       config,
@@ -418,7 +499,7 @@ function calculateLine(line: WorkloadLine, ctx: EngineContext): LineReport {
 
   const options = resolve(ctx.eligibleModels(line.taskType, line.quality), ctx.catalog)
     .map((model) => ({ model, cost: baseMonthlyCost(line, model, a) }))
-    .sort((x, y) => x.cost - y.cost);
+    .sort(byPreference(current, line.taskType, ctx));
 
   const levers: LeverResult[] = [];
   let config: LineConfig = {
@@ -452,20 +533,24 @@ function calculateLine(line: WorkloadLine, ctx: EngineContext): LineReport {
     .filter((l) => l.lever !== "committed" && l.savings > 0)
     .sort((x, y) => y.savings - x.savings)[0];
   const committedLever = levers[levers.length - 1];
+  const recommended = downgrade.downgraded ? (config.segments[0]?.model ?? current) : current;
 
   return {
     lineId: line.id,
     currentModel: ref(current),
     currentMonthly,
-    recommendedModel: ref(downgrade.downgraded ? (config.segments[0]?.model ?? current) : current),
+    recommendedModel: ref(recommended),
+    providerSwitch: recommended.provider !== current.provider,
     ...(routing.routedTo ? { routedTo: routing.routedTo } : {}),
     levers,
     optimisedMonthly,
     options: options.slice(0, 3).map(({ model, cost }): ModelOption => ({
       ...ref(model),
       tierLevel: model.tierLevel,
-      ...withTier(ctx.qualityTierOf?.(model.id, line.taskType)),
+      ...withTier(ctx.tierInfo?.(model.id, line.taskType)?.tier),
       monthlyCost: cost,
+      providerSwitch: model.provider !== current.provider,
+      tradeOff: tradeOffFor(model, current, line.taskType, ctx),
     })),
     headline: (biggest ?? committedLever)?.reason ?? "No changes recommended.",
   };

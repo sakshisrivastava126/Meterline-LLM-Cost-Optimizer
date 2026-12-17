@@ -1,4 +1,4 @@
-import type { QualityRequirement, QualityTier, TaskType } from "@/engine/types";
+import type { QualityRequirement, QualityTier, TaskType, TierInfo } from "@/engine/types";
 
 export type { QualityTier } from "@/engine/types";
 
@@ -7,22 +7,25 @@ export type { QualityTier } from "@/engine/types";
  *
  * Every placement cites what was actually read on the page, with the exact score or rank, on
  * TIERS_CHECKED_ON. Nothing comes from memory. Where no task-specific public evidence was found,
- * the placement is marked `judgment: true` with the reason. Placements are deliberately
- * conservative: over-promoting a cheap model makes the engine recommend a harmful downgrade.
+ * the placement is marked `judgment: true` with the reason.
  *
- * Main sources and the thresholds used:
- * - LMArena Text Arena (arena.ai), ranking dated 2026-12-15, 430 models. Category ranks used per
- *   task: overall (chat), Instruction Following (classification/extraction), Longer Query
- *   (summarisation, RAG). Frontier = top 10 overall; strong = rank ≤ 100 in the relevant category.
- * - Provider launch posts, model cards and docs (benchmarks the provider published, intended use,
- *   documented limits, and structured-output / function-calling support).
- * - Artificial Analysis Intelligence Index (general capability; supporting evidence only).
- * Not usable on the check date: SWE-bench, LiveCodeBench, BFCL, Terminal-Bench, LiveBench and
- * Fiction.LiveBench boards render their tables with JavaScript, so no rows could be read; the Aider
- * board was last updated 2025-11-20 and lists none of these models except gpt-oss-120b.
+ * Evidence rule: "strong" or "frontier" needs at least one INDEPENDENT source, i.e. a
+ * leaderboard or benchmark site, not a provider's own model card, launch post or docs. A model
+ * with only provider evidence is capped at "basic". Independent, task-specific sources are listed
+ * first in each placement; provider pages follow as context.
  *
- * Benchmark versions differ between providers (e.g. Anthropic reports Terminal-Bench 4.0, OpenAI
- * and Google 4.1), so scores are only compared within one published table or one version.
+ * Thresholds (independent boards, all checked 2026-12-17; LMArena rankings dated 2026-12-15):
+ * - LMArena Text Arena, 430 models; category ranks used per task: overall (chat), Instruction
+ *   Following (classification/extraction), Longer Query (summarisation, RAG), Coding (code).
+ *   Frontier = top 10; strong = top 100.
+ * - LMArena WebDev (code, 172 models) and Agent Arena (agentic, 79 models): frontier = top 5;
+ *   strong = top quarter (WebDev ≤ 43, Agent ≤ 19).
+ * - Artificial Analysis Terminal-Bench 4.1 (run independently): strong ≥ 50%. The measured scores
+ *   split cleanly: 53–66% for the strong group, 33% and below for the rest.
+ * - Other Artificial Analysis evals (AA-LCR, IFBench, τ²-Bench, LiveCodeBench) are used for
+ *   models that aren't on the arenas; on their own they don't lift a model above "basic".
+ * Conservative by design: where evidence conflicts, the lower reading wins, and a provider's small
+ * model is never frontier.
  */
 
 export const TIERS_CHECKED_ON = "2026-12-17";
@@ -36,6 +39,36 @@ export type TierPlacement = {
   judgment: boolean;
   reason: string;
 };
+
+/**
+ * URL prefixes of model makers' own sites. A source on one of these is provider evidence; anything
+ * else (leaderboards, benchmark sites) is independent.
+ */
+const FIRST_PARTY = [
+  "openai.com",
+  "anthropic.com",
+  "claude.com",
+  "deepmind.google",
+  "blog.google",
+  "aistudio.google.com",
+  "ai.google.dev",
+  "mistral.ai",
+  "deepseek.com",
+  "huggingface.co/openai",
+  "huggingface.co/mistralai",
+  "huggingface.co/deepseek-ai",
+] as const;
+
+/** true if the URL is not on any model maker's own site (a leaderboard or benchmark site). */
+export function isIndependentSource(url: string): boolean {
+  const { hostname, pathname } = new URL(url);
+  const where = hostname + pathname;
+  return !FIRST_PARTY.some((p) =>
+    p.includes("/")
+      ? where === p || where.startsWith(`${p}/`)
+      : hostname === p || hostname.endsWith(`.${p}`),
+  );
+}
 
 const src = (label: string, url: string, detail: string): TierSource => ({
   label,
@@ -58,85 +91,66 @@ const judged = (tier: QualityTier, reason: string, ...sources: TierSource[]): Ti
   reason,
 });
 
-// --- Sources ----------------------------------------------------------------------------------
+// --- Independent sources ------------------------------------------------------------------------
 
-const ARENA = "LMArena Text Arena";
-const arena = (slug: string, detail: string) =>
-  src(ARENA, `https://arena.ai/leaderboard/chat/text/models/${slug}`, detail);
-const ARENA_BOARD = "https://arena.ai/leaderboard/chat/text";
-
-const aaIndex = (detail: string) =>
+const text = (slug: string, detail: string) =>
+  src("LMArena Text Arena", `https://arena.ai/leaderboard/chat/text/models/${slug}`, detail);
+const webdev = (slug: string, detail: string) =>
+  src("LMArena WebDev", `https://arena.ai/leaderboard/code/webdev/models/${slug}`, detail);
+const agent = (slug: string, detail: string) =>
+  src("LMArena Agent Arena", `https://arena.ai/leaderboard/agent/models/${slug}`, detail);
+const toolUse = (slug: string, detail: string) =>
   src(
-    "Artificial Analysis Intelligence Index",
-    "https://artificialanalysis.ai/leaderboards/models",
+    "LMArena Tool Use Index",
+    `https://arena.ai/leaderboard/agent/tool-efficiency/models/${slug}`,
     detail,
   );
+const aa = (slug: string, detail: string) =>
+  src("Artificial Analysis", `https://artificialanalysis.ai/models/${slug}`, detail);
+
+// Text Arena page slugs (ranked variant in brackets on each page).
+const T = {
+  astra: "gpt-6.3-astra-max-uaqj",
+  sol: "gpt-6.2-sol-max-i7fj",
+  luna: "gpt-6-luna-max-u6w1",
+  fable: "claude-fable-5.2-max-n8f7",
+  sonnet: "claude-sonnet-5.5-xhigh-2uqu",
+  haiku: "claude-haiku-5.5-high-ffz5",
+  carbon: "gemini-4-carbon-high-pzpi",
+  hydrogen: "gemini-4-hydrogen-xhigh-wwg2",
+  flashLite: "gemini-3.5-flash-lite-4n6d",
+  large4: "mistral-large-4-rfrl",
+  dsPro: "deepseek-v4-pro-high-20260813-ml34",
+} as const;
+
+// --- Provider sources (context only; never enough on their own for strong/frontier) -------------
 
 const ASTRA_POST = "https://openai.com/index/introducing-gpt-6-3-astra/";
 const ASTRA_DOCS = "https://developers.openai.com/api/docs/models/gpt-6.3-astra";
-const SOL_POST = "https://openai.com/index/introducing-gpt-6-2-astra-sol";
 const SOL_DOCS = "https://developers.openai.com/api/docs/models/gpt-6.2-sol";
 const LUNA_DOCS = "https://developers.openai.com/api/docs/models/gpt-6-luna";
-const FABLE_POST = "https://www.anthropic.com/claude-fable-and-mythos-5-2";
 const FABLE_DOCS = "https://platform.claude.com/docs/en/models/fable-5-2/overview";
 const SONNET_POST = "https://www.anthropic.com/claude-sonnet-5-5";
 const HAIKU_POST = "https://www.anthropic.com/claude-haiku-5-5";
 const HAIKU_DOCS = "https://platform.claude.com/docs/en/models/haiku-5-5/overview";
 const CARBON_CARD = "https://deepmind.google/models/model-cards/gemini-4-carbon/";
-const CARBON_DOCS = "https://aistudio.google.com/docs/models/gemini-4-carbon";
-const HYDROGEN_POST =
-  "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-hydrogen/";
-const HYDROGEN_DOCS = "https://aistudio.google.com/docs/models/gemini-4-hydrogen";
-const FLASH_LITE_CARD = "https://deepmind.google/models/model-cards/gemini-3-5-flash-lite/";
 const FLASH_LITE_DOCS = "https://aistudio.google.com/docs/models/gemini-3.5-flash-lite";
-const LARGE4_POST = "https://mistral.ai/news/mistral-large-4/";
-const LARGE4_DOCS = "https://docs.mistral.ai/models/mistral-large-4-0";
 const SMALL4_POST = "https://mistral.ai/news/mistral-small-4/";
-const SMALL4_DOCS = "https://docs.mistral.ai/models/mistral-small-4-0-26-03";
 const MINISTRAL_DOCS = "https://docs.mistral.ai/models/ministral-3-3b-25-12";
 const DS_PRO_CARD = "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro-0813";
 const DS_FLASH_CARD = "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214";
 const GPT_OSS_POST = "https://openai.com/index/introducing-gpt-oss/";
 const GPT_OSS_120_CARD = "https://huggingface.co/openai/gpt-oss-120b";
-const GPT_OSS_20_CARD = "https://huggingface.co/openai/gpt-oss-20b";
-const AIDER = "https://aider.chat/docs/leaderboards/";
 
-const ASTRA_ARENA = arena(
-  "gpt-6.3-astra-max-uaqj",
-  "GPT-6.3 Astra (Max): overall #1 of 430, 1,549",
+const NO_3B_BENCHMARK = src(
+  "Ministral 3 3B docs",
+  MINISTRAL_DOCS,
+  "3B edge model; no benchmark published for the 3B size, and not on LMArena or Artificial Analysis",
 );
-const SOL_ARENA = "gpt-6.2-sol-max-i7fj";
-const LUNA_ARENA = "gpt-6-luna-max-u6w1";
-const SONNET_ARENA = "claude-sonnet-5.5-xhigh-2uqu";
-const HAIKU_ARENA = "claude-haiku-5.5-high-ffz5";
-const FLASH_LITE_ARENA = "gemini-3.5-flash-lite-4n6d";
-const LARGE4_ARENA = "mistral-large-4-rfrl";
-const FABLE_ARENA = arena(
-  "claude-fable-5.2-max-n8f7",
-  "Claude Fable 5.2 (Max): overall #6 of 430, 1,507",
-);
-const CARBON_ARENA = arena(
-  "gemini-4-carbon-high-pzpi",
-  "Gemini 4 Carbon (High): overall #2 of 430, 1,528",
-);
-const HYDROGEN_ARENA = arena(
-  "gemini-4-hydrogen-xhigh-wwg2",
-  "Gemini 4 Hydrogen (xHigh): overall #15 of 430, 1,495",
-);
-const CARBON_GRAPHWALKS = src(
-  "Gemini 4 Carbon model card",
-  CARBON_CARD,
-  "GraphWalks 256k–1M BFS (F1): 96.2% (GPT-6 Astra 71.8%, Gemini 4 Argon 84.2%)",
-);
-const FLASH_LITE_MRCR = src(
-  "Gemini 3.5 Flash-Lite model card",
-  FLASH_LITE_CARD,
-  "GDM-MRCR v2 (8-needle) 128k average: 72.2% (GPT-5.4 mini 42.7%); 1M pointwise: 21.3%",
-);
-const SMALL4_LCR = src(
-  "Mistral Small 4 launch post",
-  SMALL4_POST,
-  "AA-LCR: 0.72 with reasoning (provider-reported)",
+const GPT_OSS_20B = src(
+  "gpt-oss launch post",
+  GPT_OSS_POST,
+  "gpt-oss-20b: 21B total / 3.6B active, 128k context; compared only to o3-mini, in charts without numbers in text",
 );
 
 // --- Placements -------------------------------------------------------------------------------
@@ -144,423 +158,342 @@ const SMALL4_LCR = src(
 export const TIERS: Record<string, Record<TaskType, TierPlacement>> = {
   // ---------------------------------------------------------------------------- OpenAI
   "gpt-6.3-astra": {
-    chat: evidence("frontier", "Ranked #1 of 430 on the Text Arena.", ASTRA_ARENA),
+    chat: evidence(
+      "frontier",
+      "Ranked #1 of 430 on the Text Arena.",
+      text(T.astra, "Overall #1 of 430, 1,549"),
+    ),
     classification_extraction: evidence(
       "frontier",
-      "Top-ranked general model with native structured outputs; no instruction-following category score read.",
+      "Instruction Following #3 of 429, with native structured outputs.",
+      text(T.astra, "Instruction Following #3 of 429, 1,523"),
       src(
         "OpenAI model docs",
         ASTRA_DOCS,
         "Supported features: structured_outputs, function_calling",
       ),
-      ASTRA_ARENA,
-      aaIndex("GPT-6.3 Astra Max: 64 (2nd of the 16 models we price)"),
     ),
-    summarisation: judged(
+    summarisation: evidence(
       "frontier",
-      "No long-context score found for 6.3; placed on Arena #1 overall and its 1.05M context window.",
-      ASTRA_ARENA,
-      src("OpenAI model docs", ASTRA_DOCS, "Context window 1,050,000 tokens"),
+      "Longer Query #3 of 408.",
+      text(T.astra, "Longer Query #3 of 408, 1,531"),
     ),
     code_generation: evidence(
       "frontier",
-      "Highest Terminal-Bench 4.1 score in its launch table.",
-      src(
-        "GPT-6.3 Astra launch post",
-        ASTRA_POST,
-        "Terminal-Bench 4.1: 67.3% (Claude Fable 5.2 65.8%); FrontierCode-AA 2.0: 48.4%",
-      ),
+      "#1 on both WebDev and the Text Arena Coding category.",
+      webdev("gpt-6.3-astra-max-4tlc", "#1 of 172, 1,949"),
+      text(T.astra, "Coding #1 of 424, 1,581"),
+      src("GPT-6.3 Astra launch post", ASTRA_POST, "Terminal-Bench 4.1: 67.3% (provider-run)"),
     ),
-    rag_qa: judged(
+    rag_qa: evidence(
       "frontier",
-      "No long-context retrieval score found for 6.3; placed on Arena #1 overall, 1.05M context and file_search support.",
-      ASTRA_ARENA,
+      "Longer Query #3 of 408; file_search supported.",
+      text(T.astra, "Longer Query #3 of 408, 1,531"),
       src("OpenAI model docs", ASTRA_DOCS, "Context 1,050,000; tools include file_search"),
     ),
     agentic: evidence(
       "frontier",
-      "Leads its launch table on Terminal-Bench 4.1 and Vals Index.",
-      src(
-        "GPT-6.3 Astra launch post",
-        ASTRA_POST,
-        "Terminal-Bench 4.1: 67.3%; Vals Index v2.3: 71.7% (Claude Fable 5.2 70.4%)",
-      ),
+      "Agent Arena #3 of 79.",
+      agent("gpt-6.3-astra-max-uaqj", "#3 of 79, 1,340"),
+      aa("gpt-6-3-astra", "Terminal-Bench 4.1: 63.6% (Persistent)"),
     ),
   },
   "gpt-6.2-sol": {
-    chat: evidence(
-      "strong",
-      "Text Arena #58 of 430.",
-      arena(SOL_ARENA, "GPT-6.2 Sol (Max): overall #58, 1,466"),
-    ),
+    chat: evidence("strong", "Text Arena #58 of 430.", text(T.sol, "Overall #58 of 430, 1,466")),
     classification_extraction: evidence(
       "strong",
       "Instruction Following #60 of 429, with native structured outputs.",
-      arena(SOL_ARENA, "Instruction Following: #60 of 429, 1,459"),
+      text(T.sol, "Instruction Following #60 of 429, 1,459"),
       src("OpenAI model docs", SOL_DOCS, "Supported: structured_outputs, function_calling"),
     ),
     summarisation: evidence(
       "strong",
       "Longer Query #68 of 408.",
-      arena(SOL_ARENA, "Longer Query: #68 of 408, 1,472"),
+      text(T.sol, "Longer Query #68 of 408, 1,472"),
     ),
     code_generation: evidence(
       "strong",
-      "Terminal-Bench 4.1 61.5% in DeepSeek's comparison; OpenAI says Sol is within 0.5 points of 6.2 Astra on FrontierCode 2.0.",
-      src("DeepSeek V4.1 Flash model card", DS_FLASH_CARD, "Terminal-Bench 4.1: GPT 6.2 Sol 61.5"),
-      src(
-        "GPT-6.2 launch post",
-        SOL_POST,
-        "FrontierCode 2.0: Sol within 0.5 points of GPT-6.2 Astra (both at max)",
-      ),
+      "WebDev #9 of 172, just outside the frontier cut-off (top 5).",
+      webdev("gpt-6.2-sol-max-wxno", "#9 of 172, 1,755"),
+      aa("gpt-6-2-sol", "Terminal-Bench 4.1: 60.1% (Max)"),
     ),
     rag_qa: evidence(
       "strong",
       "Longer Query #68 of 408; file_search supported.",
-      arena(SOL_ARENA, "Longer Query: #68 of 408, 1,472"),
-      src("OpenAI model docs", SOL_DOCS, "Tools include file_search"),
+      text(T.sol, "Longer Query #68 of 408, 1,472"),
     ),
     agentic: evidence(
       "strong",
-      "Positioned by OpenAI for agents at scale; OSWorld 2.1 75.5% in DeepSeek's comparison.",
-      src(
-        "OpenAI model docs",
-        SOL_DOCS,
-        '"Our go-to model for everyday work, from coding to powering agents at scale."',
-      ),
-      src(
-        "DeepSeek V4.1 Flash model card",
-        DS_FLASH_CARD,
-        "OSWorld V2.1 (offline subset): GPT 6.2 Sol 75.5",
-      ),
+      "Terminal-Bench 4.1 60.1% (independently run); Agent Arena #22 of 79 is just outside the top quarter.",
+      aa("gpt-6-2-sol", "Terminal-Bench 4.1: 60.1% (Max)"),
+      agent("gpt-6.2-sol-max-i7fj", "#22 of 79, 1,177"),
     ),
   },
   "gpt-6-luna": {
     chat: evidence(
       "basic",
-      "Text Arena #106 of 430.",
-      arena(LUNA_ARENA, "GPT-6 Luna (Max): overall #106, 1,441"),
+      "Text Arena #106 of 430, outside the top 100.",
+      text(T.luna, "Overall #106 of 430, 1,441"),
     ),
     classification_extraction: evidence(
       "strong",
-      "OpenAI positions it for focused, high-volume tasks; Instruction Following #99 of 429; structured outputs.",
+      "Instruction Following #99 of 429; OpenAI positions it for focused, high-volume tasks.",
+      text(T.luna, "Instruction Following #99 of 429, 1,434"),
       src(
         "OpenAI model docs",
         LUNA_DOCS,
         '"Our most efficient model for focused, high-volume tasks." structured_outputs supported',
       ),
-      arena(LUNA_ARENA, "Instruction Following: #99 of 429, 1,434"),
     ),
     summarisation: evidence(
       "basic",
-      "Longer Query #105 of 408, just outside the strong threshold.",
-      arena(LUNA_ARENA, "Longer Query: #105 of 408, 1,448"),
+      "Longer Query #105 of 408; AA-LCR 83.3% disagrees, so held at basic (lower reading wins).",
+      text(T.luna, "Longer Query #105 of 408, 1,448"),
+      aa("gpt-6-luna", "AA-LCR v1.1: 83.3% (Max)"),
     ),
     code_generation: evidence(
       "basic",
-      "Low Terminal-Bench 4.0 score in Anthropic's comparison table.",
-      src(
-        "Claude Haiku 5.5 launch post",
-        HAIKU_POST,
-        "GPT-6 Luna: Terminal-Bench 4.0 16.4%; FrontierCode 1.1 42.4%",
-      ),
+      "WebDev #59 of 172; Terminal-Bench 4.1 12.6%.",
+      webdev("gpt-6-luna-max-frhk", "#59 of 172, 1,580"),
+      aa("gpt-6-luna", "Terminal-Bench 4.1: 12.6% (Max)"),
     ),
     rag_qa: evidence(
       "basic",
       "Longer Query #105 of 408.",
-      arena(LUNA_ARENA, "Longer Query: #105 of 408, 1,448"),
+      text(T.luna, "Longer Query #105 of 408, 1,448"),
     ),
     agentic: evidence(
       "basic",
-      "Weak computer-use and terminal scores in Anthropic's comparison table.",
-      src(
-        "Claude Haiku 5.5 launch post",
-        HAIKU_POST,
-        "GPT-6 Luna: OSWorld 2.1 48.9%; Terminal-Bench 4.0 16.4%",
-      ),
+      "Agent Arena #42 of 79; Terminal-Bench 4.1 12.6%.",
+      agent("gpt-6-luna-max-yjhb", "#42 of 79, 1,096"),
+      aa("gpt-6-luna", "Terminal-Bench 4.1: 12.6% (Max)"),
     ),
   },
 
   // ---------------------------------------------------------------------------- Anthropic
   "claude-fable-5-2": {
-    chat: evidence("frontier", "Text Arena #6 of 430.", FABLE_ARENA),
+    chat: evidence("frontier", "Text Arena #6 of 430.", text(T.fable, "Overall #6 of 430, 1,507")),
     classification_extraction: evidence(
       "strong",
-      "Highest general-capability index, but forced tool use returns an error, a documented limit for tool-based extraction.",
+      "Instruction Following #9 of 429, but forced tool use returns an error: a documented limit for tool-based extraction.",
+      text(T.fable, "Instruction Following #9 of 429, 1,501"),
       src(
         "Claude Fable 5.2 docs",
         FABLE_DOCS,
         '"Forced tool use (tool_choice types any and tool) returns a 400 error."',
       ),
-      aaIndex("Claude Fable 5.2 Max: 65 (highest of the 16 models we price)"),
     ),
     summarisation: evidence(
       "frontier",
-      "Anthropic's documented use includes analysis carried through to a finished document; Text Arena #6.",
-      src(
-        "Claude Fable 5.2 docs",
-        FABLE_DOCS,
-        "Typical uses: multistep deep research, and analysis carried through to a finished document",
-      ),
-      FABLE_ARENA,
+      "Longer Query #8 of 408; AA-LCR 83.3%.",
+      text(T.fable, "Longer Query #8 of 408, 1,517"),
+      aa("claude-fable-5-2", "AA-LCR v1.1: 83.3% (Max)"),
     ),
     code_generation: evidence(
       "frontier",
-      "Leads Anthropic's launch table on FrontierCode 2.0 and FrontierSWE v2.",
-      src(
-        "Claude Fable 5.2 launch post",
-        FABLE_POST,
-        "FrontierCode 2.0: 49.1% (Xhigh); FrontierSWE v2: 69.9% (GPT-6 Astra 65.5%)",
-      ),
+      "WebDev #3 of 172.",
+      webdev("claude-fable-5.2-xhigh-dum1", "#3 of 172, 1,817 (xHigh)"),
+      aa("claude-fable-5-2", "Terminal-Bench 4.1: 61.6% (Max)"),
     ),
     rag_qa: evidence(
       "frontier",
-      "Highest Humanity's Last Exam (with tools) in its launch table; documented for multistep deep research.",
-      src(
-        "Claude Fable 5.2 launch post",
-        FABLE_POST,
-        "Humanity's Last Exam (with tools): 74.2% (Opus 5.5 67.7%)",
-      ),
+      "Longer Query #8 of 408; AA-LCR 83.3%.",
+      text(T.fable, "Longer Query #8 of 408, 1,517"),
+      aa("claude-fable-5-2", "AA-LCR v1.1: 83.3% (Max)"),
     ),
     agentic: evidence(
       "frontier",
-      "Highest OSWorld 2.1 and Remote Labor Index in its launch table.",
-      src(
-        "Claude Fable 5.2 launch post",
-        FABLE_POST,
-        "OSWorld 2.1 (offline, partial): 89.3%; Remote Labor Index: 41.3%",
-      ),
+      "Agent Arena #1 of 79.",
+      agent("claude-fable-5.2-max-n8f7", "#1 of 79, 1,433"),
     ),
   },
   "claude-sonnet-5-5": {
-    chat: evidence(
-      "strong",
-      "Text Arena #51 of 430.",
-      arena(SONNET_ARENA, "Claude Sonnet 5.5 (xHigh): overall #51, 1,473"),
-    ),
+    chat: evidence("strong", "Text Arena #51 of 430.", text(T.sonnet, "Overall #51 of 430, 1,473")),
     classification_extraction: evidence(
       "strong",
       "Instruction Following #31 of 429.",
-      arena(SONNET_ARENA, "Instruction Following: #31 of 429, 1,477"),
+      text(T.sonnet, "Instruction Following #31 of 429, 1,477"),
     ),
     summarisation: evidence(
       "strong",
-      "Longer Query #35 of 408.",
-      arena(SONNET_ARENA, "Longer Query: #35 of 408, 1,488"),
+      "Longer Query #35 of 408; AA-LCR 82.7%.",
+      text(T.sonnet, "Longer Query #35 of 408, 1,488"),
+      aa("claude-sonnet-5-5", "AA-LCR v1.1: 82.7% (Max)"),
     ),
     code_generation: evidence(
       "frontier",
-      "Beats Opus 5.5 on Terminal-Bench 4.0 in Anthropic's table.",
-      src(
-        "Claude Sonnet 5.5 launch post",
-        SONNET_POST,
-        "Terminal-Bench 4.0: 70.6% (Opus 5.5 66.4%); FrontierCode 1.1: 52.1% (Xhigh)",
-      ),
+      "WebDev #5 of 172; Terminal-Bench 4.1 65.2%.",
+      webdev(T.sonnet, "#5 of 172, 1,771 (xHigh)"),
+      aa("claude-sonnet-5-5", "Terminal-Bench 4.1: 65.2% (Max)"),
     ),
     rag_qa: evidence(
       "strong",
-      "Longer Query #35 of 408; HLE with tools 64.5%.",
-      arena(SONNET_ARENA, "Longer Query: #35 of 408, 1,488"),
-      src("Claude Sonnet 5.5 launch post", SONNET_POST, "Humanity's Last Exam (with tools): 64.5%"),
+      "Longer Query #35 of 408; AA-LCR 82.7%.",
+      text(T.sonnet, "Longer Query #35 of 408, 1,488"),
+      aa("claude-sonnet-5-5", "AA-LCR v1.1: 82.7% (Max)"),
     ),
     agentic: evidence(
       "strong",
-      "Strong OSWorld score, but Anthropic says Opus 5.5 remains clearly stronger at complex, open-ended work.",
+      "Agent Arena #7 of 79 (Max), outside the top 5; Anthropic says Opus 5.5 is clearly stronger at complex, open-ended work.",
+      agent("claude-sonnet-5.5-max-xauo", "#7 of 79, 1,277 (Max)"),
       src(
         "Claude Sonnet 5.5 launch post",
         SONNET_POST,
-        'OSWorld 2.1 (partial): 80.1%; "Opus 5.5 remains clearly stronger at complex, open-ended work requiring sustained judgment."',
+        '"Opus 5.5 remains clearly stronger at complex, open-ended work requiring sustained judgment."',
       ),
     ),
   },
   "claude-haiku-5-5": {
-    chat: evidence(
-      "basic",
-      "Text Arena #139 of 430.",
-      arena(HAIKU_ARENA, "Claude Haiku 5.5 (High): overall #139, 1,422"),
-    ),
+    chat: evidence("basic", "Text Arena #139 of 430.", text(T.haiku, "Overall #139 of 430, 1,422")),
     classification_extraction: evidence(
-      "strong",
-      "Anthropic documents classification and extraction as its intended use.",
+      "basic",
+      "Anthropic documents classification as its intended use, but the only independent signal (Instruction Following #120 of 429) is outside the strong cut-off; provider-only evidence caps it at basic.",
+      text(T.haiku, "Instruction Following #120 of 429, 1,422"),
       src(
         "Claude Haiku 5.5 docs",
         HAIKU_DOCS,
         '"For high-volume, latency-sensitive tasks such as classification, extraction, and routing"',
       ),
-      arena(HAIKU_ARENA, "Instruction Following: #120 of 429, 1,422"),
     ),
-    summarisation: evidence(
-      "strong",
-      "Anthropic names summarisation among its best-suited narrowly scoped tasks.",
+    summarisation: judged(
+      "basic",
+      "Longer Query #151 of 408 is below GPT-6 Luna's #105 (basic), so placed basic for consistency, even though AA-LCR (82.7%) and Anthropic's stated intended use point higher.",
+      text(T.haiku, "Longer Query #151 of 408, 1,421"),
+      aa("claude-haiku-5-5", "AA-LCR v1.1: 82.7% (Max)"),
       src(
         "Claude Haiku 5.5 launch post",
         HAIKU_POST,
         "Best suited to narrowly scoped tasks such as compaction, summarization, or subagent work",
       ),
-      arena(HAIKU_ARENA, "Longer Query: #151 of 408, 1,421"),
     ),
     code_generation: evidence(
       "basic",
-      "Terminal-Bench 4.0 well below Sonnet; Anthropic says Sonnet and Opus remain better for complex agentic coding.",
-      src(
-        "Claude Haiku 5.5 launch post",
-        HAIKU_POST,
-        "Terminal-Bench 4.0: 39.2% (Sonnet 5.5 70.6%)",
-      ),
+      "WebDev #51 of 172; Terminal-Bench 4.1 33.3%.",
+      webdev(T.haiku, "#51 of 172, 1,595"),
+      aa("claude-haiku-5-5", "Terminal-Bench 4.1: 33.3% (Max)"),
     ),
     rag_qa: evidence(
       "basic",
-      "Longer Query #151 of 408; no provider long-context score.",
-      arena(HAIKU_ARENA, "Longer Query: #151 of 408, 1,421"),
+      "Longer Query #151 of 408.",
+      text(T.haiku, "Longer Query #151 of 408, 1,421"),
     ),
     agentic: evidence(
       "basic",
-      "Anthropic positions it for narrowly scoped subagent work rather than complex agents.",
-      src(
-        "Claude Haiku 5.5 launch post",
-        HAIKU_POST,
-        "OSWorld 2.1 offline: 72.4% (Sonnet 5.5 83.9%); Terminal-Bench 4.0: 39.2%",
-      ),
+      "Agent Arena #44 of 79; Terminal-Bench 4.1 33.3%.",
+      agent("claude-haiku-5.5-high-p4jh", "#44 of 79, 1,092"),
+      aa("claude-haiku-5-5", "Terminal-Bench 4.1: 33.3% (Max)"),
     ),
   },
 
   // ---------------------------------------------------------------------------- Google
   "gemini-4-carbon": {
-    chat: evidence("frontier", "Text Arena #2 of 430.", CARBON_ARENA),
+    chat: evidence("frontier", "Text Arena #2 of 430.", text(T.carbon, "Overall #2 of 430, 1,528")),
     classification_extraction: evidence(
       "frontier",
-      "Text Arena #2 overall with native structured outputs.",
-      src(
-        "Gemini 4 Carbon docs",
-        CARBON_DOCS,
-        "Function calling supported; structured outputs supported",
-      ),
-      CARBON_ARENA,
+      "Instruction Following #1 of 429.",
+      text(T.carbon, "Instruction Following #1 of 429, 1,535"),
     ),
     summarisation: evidence(
       "frontier",
-      "Best long-context score found (GraphWalks to 1M).",
-      CARBON_GRAPHWALKS,
+      "Longer Query #1 of 408; best long-context score in its card.",
+      text(T.carbon, "Longer Query #1 of 408, 1,550"),
+      src(
+        "Gemini 4 Carbon model card",
+        CARBON_CARD,
+        "GraphWalks 256k–1M BFS (F1): 96.2% (provider-run)",
+      ),
     ),
     code_generation: evidence(
       "frontier",
-      "Terminal-Bench 4.0 65.2%, ahead of GPT-6 Astra and Opus 5.5 in its card.",
-      src(
-        "Gemini 4 Carbon model card",
-        CARBON_CARD,
-        "Terminal-Bench 4.0: 65.2% (GPT-6 Astra 59.1%, Opus 5.5 59.6%); FrontierSWE 2: 61.2%",
-      ),
+      "Text Arena Coding #3 of 424; Terminal-Bench 4.1 66.2%.",
+      text(T.carbon, "Coding #3 of 424, 1,557"),
+      webdev(T.carbon, "#7 of 172, 1,758"),
+      aa("gemini-4-carbon", "Terminal-Bench 4.1: 66.2% (High)"),
     ),
     rag_qa: evidence(
       "frontier",
-      "Best long-context retrieval score found (GraphWalks to 1M).",
-      CARBON_GRAPHWALKS,
+      "Longer Query #1 of 408.",
+      text(T.carbon, "Longer Query #1 of 408, 1,550"),
     ),
     agentic: evidence(
       "frontier",
-      "Leads its card on Agents' Last Exam and AutomationBench.",
-      src(
-        "Gemini 4 Carbon model card",
-        CARBON_CARD,
-        "Agents' Last Exam v1.1: 77.4% (GPT-6 Astra 73.1%); AutomationBench: 53.9%; OSWorld-2.1: 81.5%",
-      ),
+      "Agent Arena #5 of 79; Terminal-Bench 4.1 66.2%.",
+      agent(T.carbon, "#5 of 79, 1,310"),
+      aa("gemini-4-carbon", "Terminal-Bench 4.1: 66.2% (High)"),
     ),
   },
   "gemini-4-hydrogen": {
     chat: evidence(
       "strong",
-      "Text Arena #15 of 430; frontier is reserved for the top 10.",
-      HYDROGEN_ARENA,
+      "Text Arena #15 of 430, outside the top 10.",
+      text(T.hydrogen, "Overall #15 of 430, 1,495"),
     ),
     classification_extraction: evidence(
       "strong",
-      "Native structured outputs; Google says it follows tone, format and rules closely (internal claim).",
-      src(
-        "Gemini 4 Hydrogen docs",
-        HYDROGEN_DOCS,
-        "Function calling supported; structured outputs supported",
-      ),
-      src(
-        "Gemini 4 Hydrogen launch post",
-        HYDROGEN_POST,
-        "Follows tone, format and specific rules closely (Google's claim)",
-      ),
+      "Instruction Following #12 of 429.",
+      text(T.hydrogen, "Instruction Following #12 of 429, 1,498"),
     ),
-    summarisation: judged(
+    summarisation: evidence(
       "strong",
-      "No long-context score published; placed strong on Arena #15 overall and a 1M context window.",
-      HYDROGEN_ARENA,
-      src("Gemini 4 Hydrogen docs", HYDROGEN_DOCS, "Context window 1,048,576 tokens"),
+      "Longer Query #11 of 408.",
+      text(T.hydrogen, "Longer Query #11 of 408, 1,514"),
     ),
     code_generation: evidence(
       "strong",
-      "Terminal-Bench 4.1 57.0%, below Sonnet 5.5 in Google's table.",
-      src(
-        "Gemini 4 Hydrogen launch post",
-        HYDROGEN_POST,
-        "Terminal-Bench 4.1 (cheating-adjusted): 57.0% (Sonnet 5.5 63.9%)",
-      ),
+      "WebDev #18 of 172; Terminal-Bench 4.1 55.1%.",
+      webdev(T.hydrogen, "#18 of 172, 1,701"),
+      aa("gemini-4-hydrogen", "Terminal-Bench 4.1: 55.1% (Xhigh)"),
     ),
-    rag_qa: judged(
+    rag_qa: evidence(
       "strong",
-      "No long-context retrieval score published; placed strong on Arena #15 overall and a 1M context window.",
-      HYDROGEN_ARENA,
-      src("Gemini 4 Hydrogen docs", HYDROGEN_DOCS, "Context window 1,048,576 tokens"),
+      "Longer Query #11 of 408.",
+      text(T.hydrogen, "Longer Query #11 of 408, 1,514"),
     ),
     agentic: evidence(
       "strong",
-      "Strong agent scores, but below Carbon's.",
-      src(
-        "Gemini 4 Hydrogen launch post",
-        HYDROGEN_POST,
-        "Agents' Last Exam v1.1: 71.6%; AutomationBench-AA: 76.1%; OSWorld-2.1: 77.6%",
-      ),
+      "Agent Arena #10 of 79; Terminal-Bench 4.1 55.1%.",
+      agent(T.hydrogen, "#10 of 79, 1,267"),
+      aa("gemini-4-hydrogen", "Terminal-Bench 4.1: 55.1% (Xhigh)"),
     ),
   },
   "gemini-3.5-flash-lite": {
     chat: evidence(
       "strong",
       "Text Arena #81 of 430.",
-      arena(FLASH_LITE_ARENA, "Gemini 3.5 Flash-Lite: overall #81, 1,455"),
+      text(T.flashLite, "Overall #81 of 430, 1,455"),
     ),
     classification_extraction: evidence(
       "strong",
-      "Google documents simple data extraction as an intended use; Instruction Following #85 of 429.",
+      "Instruction Following #85 of 429; Google documents simple data extraction as an intended use.",
+      text(T.flashLite, "Instruction Following #85 of 429, 1,444"),
       src(
         "Gemini 3.5 Flash-Lite docs",
         FLASH_LITE_DOCS,
-        "Built for high-volume agentic workflows, simple data extraction; structured outputs supported",
+        "Built for high-volume agentic workflows and simple data extraction; structured outputs supported",
       ),
-      arena(FLASH_LITE_ARENA, "Instruction Following: #85 of 429, 1,444"),
     ),
     summarisation: evidence(
       "strong",
-      "Good MRCR at 128k and Longer Query #83; long-context recall drops sharply at 1M.",
-      FLASH_LITE_MRCR,
-      arena(FLASH_LITE_ARENA, "Longer Query: #83 of 408, 1,463"),
+      "Longer Query #83 of 408; AA-LCR 76.0%.",
+      text(T.flashLite, "Longer Query #83 of 408, 1,463"),
+      aa("gemini-3-5-flash-lite", "AA-LCR v1.1: 76.0%"),
     ),
     code_generation: evidence(
       "basic",
-      "Terminal-bench 2.1 54.0%, far below DeepSeek V4 Pro's 87.9 on the same version.",
-      src(
-        "Gemini 3.5 Flash-Lite model card",
-        FLASH_LITE_CARD,
-        "Terminal-bench 2.1: 54.0%; SWE-Bench Pro (Public): 54.2%",
-      ),
+      "WebDev #110 of 172; Terminal-Bench 4.1 1.0%.",
+      webdev(T.flashLite, "#110 of 172, 1,435"),
+      aa("gemini-3-5-flash-lite", "Terminal-Bench 4.1: 1.0%; Terminal-Bench 2.1: 53.6%"),
     ),
     rag_qa: evidence(
       "strong",
-      "MRCR 72.2% at 128k; keep retrieved context well under 1M (21.3% at 1M).",
-      FLASH_LITE_MRCR,
+      "Longer Query #83 of 408; AA-LCR 76.0%.",
+      text(T.flashLite, "Longer Query #83 of 408, 1,463"),
+      aa("gemini-3-5-flash-lite", "AA-LCR v1.1: 76.0%"),
     ),
     agentic: evidence(
       "basic",
-      "Small-model agent scores (compared with GPT-5.4 mini and Haiku 4.5), not frontier-class.",
-      src(
-        "Gemini 3.5 Flash-Lite model card",
-        FLASH_LITE_CARD,
-        "OSWorld-Verified: 74.0%; Terminal-bench 2.1: 54.0%",
-      ),
+      "Not on the Agent Arena; Terminal-Bench 4.1 1.0% (2.1: 53.6%), so simple tool use at most.",
+      aa("gemini-3-5-flash-lite", "Terminal-Bench 4.1: 1.0%; Terminal-Bench 2.1: 53.6%"),
     ),
   },
 
@@ -569,213 +502,173 @@ export const TIERS: Record<string, Record<TaskType, TierPlacement>> = {
     chat: evidence(
       "basic",
       "Text Arena #135 of 430.",
-      arena(LARGE4_ARENA, "Mistral Large 4: overall #135, 1,425"),
+      text(T.large4, "Overall #135 of 430, 1,425"),
     ),
     classification_extraction: evidence(
       "basic",
-      "Instruction Following #111 of 429, outside the strong threshold, though structured outputs are supported.",
-      arena(LARGE4_ARENA, "Instruction Following: #111 of 429, 1,427"),
-      src("Mistral Large 4 docs", LARGE4_DOCS, "Features: structured outputs, function calling"),
+      "Instruction Following #111 of 429, outside the top 100.",
+      text(T.large4, "Instruction Following #111 of 429, 1,427"),
     ),
     summarisation: evidence(
       "basic",
       "Longer Query #144 of 408.",
-      arena(LARGE4_ARENA, "Longer Query: #144 of 408, 1,426"),
+      text(T.large4, "Longer Query #144 of 408, 1,426"),
     ),
     code_generation: evidence(
       "basic",
-      "Terminal Bench 4.0 28.3%, far below Sonnet 5.5's 70.6% on the same version; still a public preview.",
-      src(
-        "Mistral Large 4 launch post",
-        LARGE4_POST,
-        "Terminal Bench 4.0: 28.3%; DeepSWE v1.1: 61.7%",
-      ),
+      "WebDev #62 of 172; Terminal-Bench 4.1 24.7%.",
+      webdev(T.large4, "#62 of 172, 1,572"),
+      aa("mistral-large-4", "Terminal-Bench 4.1: 24.7% (High)"),
     ),
     rag_qa: evidence(
       "basic",
-      "Longer Query #144 of 408; document QnA is supported.",
-      arena(LARGE4_ARENA, "Longer Query: #144 of 408, 1,426"),
+      "Longer Query #144 of 408.",
+      text(T.large4, "Longer Query #144 of 408, 1,426"),
     ),
     agentic: evidence(
       "basic",
-      "Low Terminal Bench 4.0 score; public preview.",
-      src(
-        "Mistral Large 4 launch post",
-        LARGE4_POST,
-        "Terminal Bench 4.0: 28.3%; AutomationBench (657 workflows): 59.9%",
-      ),
+      "Agent Arena #62 of 79; Terminal-Bench 4.1 24.7%.",
+      agent(T.large4, "#62 of 79, 1,013"),
+      aa("mistral-large-4", "Terminal-Bench 4.1: 24.7% (High)"),
     ),
   },
   "mistral-small-4-0-26-03": {
     chat: judged(
       "basic",
-      "Not on the Text Arena; Mistral lists general chat as an intended use, but its general index score is low.",
+      "Not on the Text Arena and no chat eval found; Mistral lists general chat as an intended use.",
+      aa("mistral-small-4", "Intelligence Index: 4 (Reasoning)"),
       src("Mistral Small 4 launch post", SMALL4_POST, "Intended uses include general chat"),
-      aaIndex("Mistral Small 4 Reasoning: 4"),
     ),
-    classification_extraction: judged(
+    classification_extraction: evidence(
       "basic",
-      "Supports structured outputs and function calling, but no instruction-following score was found.",
-      src("Mistral Small 4 docs", SMALL4_DOCS, "Features: structured outputs, function calling"),
+      "IFBench 48.2%: usable for simple labels, not strong.",
+      aa("mistral-small-4", "IFBench: 48.2% (Reasoning)"),
     ),
     summarisation: evidence(
       "basic",
-      "Only score is provider-reported AA-LCR 0.72 with reasoning; held at basic until independently confirmed.",
-      SMALL4_LCR,
-    ),
-    code_generation: judged(
-      "basic",
-      "Mistral claims it beats gpt-oss-120b on LiveCodeBench, but publishes no number.",
+      "Independent AA-LCR is 49.7% (Mistral reports 0.72).",
+      aa("mistral-small-4", "AA-LCR v1.1: 49.7% (Reasoning)"),
       src(
         "Mistral Small 4 launch post",
         SMALL4_POST,
-        "LiveCodeBench: claimed above GPT-OSS 120B; no score in text",
+        "AA-LCR: 0.72 with reasoning (provider-reported)",
       ),
+    ),
+    code_generation: evidence(
+      "basic",
+      "Terminal-Bench Hard 17.4%.",
+      aa("mistral-small-4", "Terminal-Bench Hard: 17.4%; Terminal-Bench 2.1: 21.0% (Reasoning)"),
     ),
     rag_qa: evidence(
       "basic",
-      "Provider-reported AA-LCR 0.72; document QnA supported; 256K context.",
-      SMALL4_LCR,
+      "AA-LCR 49.7%.",
+      aa("mistral-small-4", "AA-LCR v1.1: 49.7% (Reasoning)"),
     ),
-    agentic: judged(
+    agentic: evidence(
       "not_recommended",
-      "No tool-use or multi-step score found, and a low general index score.",
-      aaIndex("Mistral Small 4 Reasoning: 4"),
+      "τ²-Bench Telecom 41.2% and Terminal-Bench 4.1 0.0%: a documented weakness.",
+      aa("mistral-small-4", "τ²-Bench Telecom: 41.2%; Terminal-Bench 4.1: 0.0% (Reasoning)"),
     ),
   },
   "ministral-3-3b-25-12": {
     chat: judged(
       "not_recommended",
-      "Edge-oriented 3B instruct model with no public chat score (no Arena row, no index value); not recommended until evidence exists.",
-      src(
-        "Ministral 3 3B docs",
-        MINISTRAL_DOCS,
-        "3B parameters; instruct variant; aimed at edge and local use",
-      ),
+      "No public chat evidence for the 3B model; not recommended until evidence exists.",
+      NO_3B_BENCHMARK,
     ),
     classification_extraction: judged(
       "not_recommended",
-      "Supports structured outputs, but no score of any kind was found for the 3B model; not recommended until evidence exists.",
-      src("Ministral 3 3B docs", MINISTRAL_DOCS, "Features: structured outputs, function calling"),
+      "Supports structured outputs, but no score of any kind was found for the 3B model.",
+      NO_3B_BENCHMARK,
     ),
     summarisation: judged(
       "not_recommended",
-      "No public long-context or summarisation evidence for a 3B model.",
-      src("Ministral 3 3B docs", MINISTRAL_DOCS, "No benchmark published for the 3B model"),
+      "No public long-context or summarisation evidence.",
+      NO_3B_BENCHMARK,
     ),
-    code_generation: judged(
-      "not_recommended",
-      "No public coding evidence for the 3B model.",
-      src("Ministral 3 3B docs", MINISTRAL_DOCS, "No benchmark published for the 3B model"),
-    ),
-    rag_qa: judged(
-      "not_recommended",
-      "No public retrieval or QA evidence for the 3B model.",
-      src("Ministral 3 3B docs", MINISTRAL_DOCS, "No benchmark published for the 3B model"),
-    ),
-    agentic: judged(
-      "not_recommended",
-      "No public tool-use evidence for the 3B model.",
-      src("Ministral 3 3B docs", MINISTRAL_DOCS, "No benchmark published for the 3B model"),
-    ),
+    code_generation: judged("not_recommended", "No public coding evidence.", NO_3B_BENCHMARK),
+    rag_qa: judged("not_recommended", "No public retrieval or QA evidence.", NO_3B_BENCHMARK),
+    agentic: judged("not_recommended", "No public tool-use evidence.", NO_3B_BENCHMARK),
   },
 
   // ---------------------------------------------------------------------------- DeepSeek
   "deepseek-v4-pro": {
     chat: evidence(
       "strong",
-      "Text Arena #65 of 430 (the 0813 release).",
-      arena(SOL_ARENA, "Neighbour list on this page: DeepSeek-V4-Pro High, 20260813: #65, 1,464"),
+      "Text Arena #65 of 430 (0813 release).",
+      text(T.dsPro, "Overall #65 of 430, 1,464 (High, 20260813)"),
     ),
-    classification_extraction: judged(
-      "basic",
-      "No instruction-following score, and structured-output support isn't stated in the model card.",
-      src(
-        "DeepSeek V4 Pro model card",
-        DS_PRO_CARD,
-        "No instruction-following or structured-output information",
-      ),
+    classification_extraction: evidence(
+      "strong",
+      "Instruction Following #57 of 429.",
+      text(T.dsPro, "Instruction Following #57 of 429, 1,461"),
     ),
-    summarisation: judged(
-      "basic",
-      "No long-context score, and the context window isn't stated in the model card.",
-      src("DeepSeek V4 Pro model card", DS_PRO_CARD, "No long-context benchmark published"),
+    summarisation: evidence(
+      "strong",
+      "Longer Query #63 of 408; AA-LCR 80.3%.",
+      text(T.dsPro, "Longer Query #63 of 408, 1,474"),
+      aa("deepseek-v4-pro", "AA-LCR v1.1: 80.3% (Max)"),
     ),
     code_generation: evidence(
-      "strong",
-      "DeepSWE close to Opus 4.8-class models in its own table.",
-      src(
-        "DeepSeek V4 Pro model card",
-        DS_PRO_CARD,
-        "DeepSWE: 62.7 (Fable-5 70.0, Opus-4.8 58.0); Terminal Bench 2.1: 87.9",
-      ),
-    ),
-    rag_qa: judged(
       "basic",
-      "No long-context retrieval score in the model card.",
-      src("DeepSeek V4 Pro model card", DS_PRO_CARD, "No long-context benchmark published"),
+      "WebDev #56 of 172 and Terminal-Bench 4.1 14.1%; DeepSeek's own card claims more, but provider evidence alone can't lift it.",
+      webdev("deepseek-v4-pro-high-20260813-uzfa", "#56 of 172, 1,582"),
+      aa("deepseek-v4-pro", "Terminal-Bench 4.1: 14.1% (Max)"),
+      src("DeepSeek V4 Pro model card", DS_PRO_CARD, "DeepSWE: 62.7 (provider-run)"),
+    ),
+    rag_qa: evidence(
+      "strong",
+      "Longer Query #63 of 408; AA-LCR 80.3%.",
+      text(T.dsPro, "Longer Query #63 of 408, 1,474"),
+      aa("deepseek-v4-pro", "AA-LCR v1.1: 80.3% (Max)"),
     ),
     agentic: evidence(
-      "strong",
-      "Toolathlon-Verified close to the leaders in its own table.",
-      src(
-        "DeepSeek V4 Pro model card",
-        DS_PRO_CARD,
-        "Toolathlon-Verified: 74.1 (Fable-5 77.9, Opus-4.8 76.2)",
-      ),
+      "basic",
+      "Agent Arena #50 of 79 and Terminal-Bench 4.1 14.1%.",
+      agent("deepseek-v4-pro-high-20260813-1sgg", "#50 of 79, 1,072"),
+      aa("deepseek-v4-pro", "Terminal-Bench 4.1: 14.1% (Max)"),
+      src("DeepSeek V4 Pro model card", DS_PRO_CARD, "Toolathlon-Verified: 74.1 (provider-run)"),
     ),
   },
   "deepseek-flash": {
     chat: judged(
       "basic",
       "No Text Arena row found; general index score is between Haiku 5.5 and Sonnet 5.5.",
-      aaIndex("DeepSeek V4.1 Flash 1214 Max: 41 (Claude Haiku 5.5: 37)"),
-      src(ARENA, ARENA_BOARD, "DeepSeek V4.1 Flash not shown in the readable ranking"),
+      aa("deepseek-v4-1-flash", "Intelligence Index: 41 (Max)"),
     ),
     classification_extraction: judged(
       "basic",
-      "Tool calling supported; structured-output support and instruction-following scores not stated.",
+      "No instruction-following score found; structured-output support isn't stated in the model card.",
+      aa("deepseek-v4-1-flash", "No IFBench score shown"),
       src(
         "DeepSeek V4.1 Flash model card",
         DS_FLASH_CARD,
-        "Supports tool calling and thinking mode; structured outputs not stated",
+        "Tool calling and thinking mode supported",
       ),
     ),
     summarisation: judged(
       "basic",
-      "1M context window, but no long-context score.",
-      src(
-        "DeepSeek V4.1 Flash model card",
-        DS_FLASH_CARD,
-        "Context window 1M tokens; no long-context benchmark",
-      ),
+      "1M context window, but no long-context score found.",
+      aa("deepseek-v4-1-flash", "No AA-LCR score shown"),
+      src("DeepSeek V4.1 Flash model card", DS_FLASH_CARD, "Context window 1M tokens"),
     ),
     code_generation: evidence(
       "strong",
-      "Terminal-Bench 4.1 within 0.4 points of GPT-6.2 Sol in DeepSeek's own table.",
-      src(
-        "DeepSeek V4.1 Flash model card",
-        DS_FLASH_CARD,
-        "Terminal-Bench 4.1: 61.1 (GPT 6.2 Sol 61.5, Claude Opus 5.5 66.4); Claude Code harness",
-      ),
+      "WebDev #17 of 172 and Terminal-Bench 4.1 53.0%, both independent.",
+      webdev("deepseek-v4.1-flash-20261214-max-tp2u", "#17 of 172, 1,710 (Max)"),
+      aa("deepseek-v4-1-flash", "Terminal-Bench 4.1: 53.0% (Max)"),
     ),
     rag_qa: judged(
       "basic",
-      "1M context window, but no retrieval score.",
-      src(
-        "DeepSeek V4.1 Flash model card",
-        DS_FLASH_CARD,
-        "Context window 1M tokens; no retrieval benchmark",
-      ),
+      "1M context window, but no retrieval score found.",
+      aa("deepseek-v4-1-flash", "No AA-LCR score shown"),
     ),
     agentic: evidence(
       "strong",
-      "High OSWorld in DeepSeek's table; the card says it still trails leading proprietary models.",
-      src(
-        "DeepSeek V4.1 Flash model card",
-        DS_FLASH_CARD,
-        "OSWorld V2.1 (offline subset): 83.3 (GPT 6.2 Sol 75.5, Opus 5.5 87.2)",
-      ),
+      "Terminal-Bench 4.1 53.0% (independently run); Agent Arena #28 of 79 is outside the top quarter.",
+      aa("deepseek-v4-1-flash", "Terminal-Bench 4.1: 53.0% (Max)"),
+      toolUse("deepseek-v4.1-flash-20261214-max-tp2u", "Tool Use Index #24 of 79, 1,154"),
+      agent("deepseek-v4.1-flash-20261214-max-tp2u", "#28 of 79, 1,152"),
     ),
   },
 
@@ -783,92 +676,73 @@ export const TIERS: Record<string, Record<TaskType, TierPlacement>> = {
   "openai/gpt-oss-120b": {
     chat: judged(
       "basic",
-      "Not on the readable Text Arena ranking; OpenAI's comparisons are to o4-mini, with numbers only in charts.",
+      "Not on the Text Arena and no chat eval found; OpenAI's comparisons are to o4-mini, with numbers only in charts.",
+      aa("gpt-oss-120b", "Intelligence Index: 4 (High)"),
       src(
         "gpt-oss launch post",
         GPT_OSS_POST,
-        "Matches or exceeds o4-mini on MMLU, HLE, TauBench (chart values not in text)",
+        "Matches or exceeds o4-mini on MMLU, HLE, TauBench (charts)",
       ),
-      aaIndex("gpt-oss-120b High: 4"),
     ),
-    classification_extraction: judged(
+    classification_extraction: evidence(
       "basic",
-      "Supports Structured Outputs; no instruction-following score found.",
+      "IFBench 69.0%; Structured Outputs supported.",
+      aa("gpt-oss-120b", "IFBench: 69.0% (High)"),
       src(
         "gpt-oss-120b model card",
         GPT_OSS_120_CARD,
         "Tool use: function calling, Structured Outputs",
       ),
     ),
-    summarisation: judged(
+    summarisation: evidence(
       "basic",
-      "128k context; no long-context score found.",
-      src("gpt-oss launch post", GPT_OSS_POST, "Context 128k"),
+      "AA-LCR 52.0%; 128k context.",
+      aa("gpt-oss-120b", "AA-LCR v1.1: 52.0% (High)"),
     ),
     code_generation: evidence(
       "basic",
-      "Aider polyglot 41.8%, against a top score of 88.0% on that (2025) board.",
+      "Mixed: LiveCodeBench 87.8% but Terminal-Bench 4.1 0.0%; held at basic.",
+      aa("gpt-oss-120b", "LiveCodeBench: 87.8%; Terminal-Bench 4.1: 0.0% (High)"),
       src(
         "Aider polyglot leaderboard",
-        AIDER,
-        "gpt-oss-120b (high): 41.8% (top: gpt-5 (high) 88.0%); board last updated 2025-11-20",
+        "https://aider.chat/docs/leaderboards/",
+        "gpt-oss-120b (high): 41.8% (top 88.0%); board last updated 2025-11-20",
       ),
     ),
-    rag_qa: judged(
+    rag_qa: evidence(
       "basic",
-      "128k context; no retrieval score found.",
-      src("gpt-oss launch post", GPT_OSS_POST, "Context 128k"),
+      "AA-LCR 52.0%; 128k context.",
+      aa("gpt-oss-120b", "AA-LCR v1.1: 52.0% (High)"),
     ),
-    agentic: judged(
+    agentic: evidence(
       "basic",
-      "OpenAI says it matches or exceeds o4-mini on TauBench, but gives no number in text.",
-      src("gpt-oss launch post", GPT_OSS_POST, "TauBench: matches or exceeds o4-mini (chart only)"),
+      "τ²-Bench Telecom 65.8%, but Terminal-Bench 4.1 0.0%.",
+      aa("gpt-oss-120b", "τ²-Bench Telecom: 65.8%; Terminal-Bench 4.1: 0.0% (High)"),
     ),
   },
   "openai/gpt-oss-20b": {
-    chat: judged(
-      "basic",
-      "No chat score found; OpenAI compares it to o3-mini.",
-      src(
-        "gpt-oss launch post",
-        GPT_OSS_POST,
-        "Matches or exceeds o3-mini on the same evals (chart values not in text)",
-      ),
-    ),
+    chat: judged("basic", "No chat score found; OpenAI compares it to o3-mini.", GPT_OSS_20B),
     classification_extraction: judged(
       "basic",
       "Supports Structured Outputs; no instruction-following score found.",
-      src(
-        "gpt-oss-20b model card",
-        GPT_OSS_20_CARD,
-        "Intended for lower latency, local or specialized use cases",
-      ),
-      src("gpt-oss launch post", GPT_OSS_POST, "Function calling and Structured Outputs supported"),
+      GPT_OSS_20B,
     ),
     summarisation: judged(
       "not_recommended",
-      "No long-context evidence; 3.6B active parameters and 128k context.",
-      src("gpt-oss launch post", GPT_OSS_POST, "21B total, 3.6B active; context 128k"),
+      "No long-context evidence; 3.6B active parameters.",
+      GPT_OSS_20B,
     ),
     code_generation: judged(
       "not_recommended",
-      "Only an o3-mini comparison without numbers; not on the Aider board.",
-      src(
-        "gpt-oss launch post",
-        GPT_OSS_POST,
-        "Codeforces: matches or exceeds o3-mini (chart only)",
-      ),
+      "No coding score found (not on WebDev or Aider).",
+      GPT_OSS_20B,
     ),
     rag_qa: judged(
       "not_recommended",
       "No retrieval evidence; 3.6B active parameters.",
-      src("gpt-oss launch post", GPT_OSS_POST, "21B total, 3.6B active; context 128k"),
+      GPT_OSS_20B,
     ),
-    agentic: judged(
-      "not_recommended",
-      "Only an o3-mini TauBench comparison without numbers.",
-      src("gpt-oss launch post", GPT_OSS_POST, "TauBench: matches or exceeds o3-mini (chart only)"),
-    ),
+    agentic: judged("not_recommended", "No tool-use score found.", GPT_OSS_20B),
   },
 };
 
@@ -892,4 +766,14 @@ export function eligibleModels(taskType: TaskType, quality: QualityRequirement):
   return Object.entries(TIERS)
     .filter(([, placements]) => accepted.includes(placements[taskType].tier))
     .map(([id]) => id);
+}
+
+/** Tier plus the first independent source, in the shape the engine's tie-break and labels use. */
+export function tierInfo(modelId: string, taskType: TaskType): TierInfo | undefined {
+  const placement = TIERS[modelId]?.[taskType];
+  if (!placement) return undefined;
+  const first = placement.sources.find((s) => isIndependentSource(s.url));
+  return first
+    ? { tier: placement.tier, evidence: `${first.label}: ${first.detail}` }
+    : { tier: placement.tier };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { qualitySchema, taskTypeSchema } from "@/engine/schema";
 import { MODELS } from "./pricing";
-import { eligibleModels, getTier, TIERS } from "./tiers";
+import { eligibleModels, getTier, isIndependentSource, TIERS } from "./tiers";
 
 const TASKS = taskTypeSchema.options;
 const isIsoDate = (s: string) =>
@@ -31,6 +31,38 @@ describe("TIERS", () => {
       const judged = placement.judgment && placement.reason.trim().length > 0;
       expect(sourced || judged, `${id} / ${task}`).toBe(true);
       expect(placement.reason.trim().length, `${id} / ${task} reason`).toBeGreaterThan(0);
+    }
+  });
+
+  it("backs every strong/frontier placement with a source not on the model maker's own site", () => {
+    // Hosts (and Hugging Face orgs) of each model maker. gpt-oss models are served by Groq but made
+    // by OpenAI, so their OpenAI and huggingface.co/openai pages count as provider evidence.
+    const makerSites: Record<string, readonly string[]> = {
+      openai: ["openai.com", "huggingface.co/openai"],
+      anthropic: ["anthropic.com", "claude.com"],
+      google: ["google", "google.com"],
+      mistral: ["mistral.ai", "huggingface.co/mistralai"],
+      deepseek: ["deepseek.com", "huggingface.co/deepseek-ai"],
+    };
+    const isMakerUrl = (url: string, maker: string) => {
+      const { hostname, pathname } = new URL(url);
+      return (makerSites[maker] ?? []).some((site) =>
+        site.includes("/")
+          ? `${hostname}${pathname}`.startsWith(`${site}/`)
+          : hostname === site || hostname.endsWith(`.${site}`),
+      );
+    };
+    for (const { id, task, placement } of placements()) {
+      if (placement.tier !== "strong" && placement.tier !== "frontier") continue;
+      const model = MODELS.find((m) => m.id === id);
+      const maker = id.startsWith("openai/") ? "openai" : (model?.provider ?? "");
+      const independent = placement.sources.filter((s) => !isMakerUrl(s.url, maker));
+      expect(independent.length, `${id} / ${task}`).toBeGreaterThan(0);
+      // Stricter: it is a leaderboard or benchmark site, not another provider's own page either.
+      expect(
+        independent.some((s) => isIndependentSource(s.url)),
+        `${id} / ${task}`,
+      ).toBe(true);
     }
   });
 

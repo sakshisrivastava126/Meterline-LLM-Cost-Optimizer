@@ -115,7 +115,20 @@ const LONG = fixture({
   longContext: { aboveInputTokens: 1000, inputPerMTok: 2, outputPerMTok: 4, cacheReadPerMTok: 0.2 },
 });
 
-const CATALOG = [BIG, MID, SMALL, BARGAIN, GEM, GROQ, DEEP, LONG];
+/** Same prices as SMALL, but from another provider and earlier in the catalog (tie-break tests). */
+const TWIN = fixture({
+  id: "a-twin",
+  provider: "anthropic",
+  displayName: "Twin",
+  tierLevel: "small",
+  inputPerMTok: 0.5,
+  outputPerMTok: 1.5,
+  cacheWritePerMTok: null,
+  cacheReadPerMTok: null,
+  batchDiscount: null,
+});
+
+const CATALOG = [TWIN, BIG, MID, SMALL, BARGAIN, GEM, GROQ, DEEP, LONG];
 
 /** Test assumptions: round numbers, independent of DEFAULT_ASSUMPTIONS. */
 const ASSUMPTIONS: EngineAssumptions = {
@@ -439,6 +452,63 @@ describe("calculateReport", () => {
       "committed",
     ]);
     expect(report.assumptions.committedDiscount).toBe(0.2);
+  });
+
+  it("breaks a cost tie in favour of the current provider, even if it comes later in the catalog", () => {
+    // Twin (Anthropic) and Small (OpenAI) cost exactly the same; the line is on OpenAI's Big.
+    const l = only(
+      calculateReport(
+        [line({ modelId: "o-big" })],
+        ctxWith({ good_enough: ["a-twin", "o-small"] }),
+      ),
+    );
+    expect(l.recommendedModel.id).toBe("o-small");
+    expect(l.providerSwitch).toBe(false);
+    expect(l.options.map((o) => o.id)).toEqual(["o-small", "a-twin"]);
+  });
+
+  it("breaks a same-provider cost tie by the higher quality tier", () => {
+    // Line on Groq, so neither twin is the current provider: the higher tier decides.
+    const ctx = {
+      ...ctxWith({ good_enough: ["a-twin", "o-small"] }),
+      tierInfo: (id: string) =>
+        id === "o-small" ? { tier: "frontier" as const } : { tier: "strong" as const },
+    };
+    const l = only(calculateReport([line({ provider: "groq", modelId: "q-groq" })], ctx));
+    expect(l.options[0]?.id).toBe("o-small");
+  });
+
+  it("flags a provider switch in the line, its reason and the options", () => {
+    const ctx = {
+      ...ctxWith({ good_enough: ["o-small", "d-deep"] }),
+      tierInfo: (id: string) =>
+        id === "d-deep"
+          ? { tier: "strong" as const, evidence: "Example board: #3 of 50" }
+          : { tier: "strong" as const },
+    };
+    // Gem (Google) → Small (OpenAI) is the cheapest eligible.
+    const l = only(calculateReport([line({ provider: "google", modelId: "g-gem" })], ctx));
+    expect(l.recommendedModel.id).toBe("o-small");
+    expect(l.providerSwitch).toBe(true);
+    expect(lever(l, "downgrade").reason).toContain(
+      "Switches from Google to OpenAI: needs a new API key and prompt re-testing.",
+    );
+    const small = l.options.find((o) => o.id === "o-small");
+    const deep = l.options.find((o) => o.id === "d-deep");
+    expect(small?.providerSwitch).toBe(true);
+    expect(small?.tradeOff).toBe("Different provider (OpenAI), same tier for chat.");
+    expect(deep?.tradeOff).toBe(
+      "Different provider (DeepSeek), same tier for chat; independent evidence: Example board: #3 of 50. Hosted in China; check data-residency requirements.",
+    );
+  });
+
+  it("does not flag a same-provider downgrade as a switch", () => {
+    const l = only(
+      calculateReport([line({ modelId: "o-big" })], ctxWith({ good_enough: ["o-small"] })),
+    );
+    expect(l.providerSwitch).toBe(false);
+    expect(lever(l, "downgrade").reason).not.toContain("Switches from");
+    expect(l.options[0]).toMatchObject({ providerSwitch: false, tradeOff: "Same provider." });
   });
 
   it("throws on a model that isn't in the catalog", () => {

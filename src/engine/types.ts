@@ -165,9 +165,19 @@ export type EngineContext = {
   catalog: readonly ModelPrice[];
   /** Ids of models good enough for this task at this quality bar (from MODEL_TIERS). */
   eligibleModels: (taskType: TaskType, quality: QualityRequirement) => readonly string[];
-  /** Optional: the quality tier of a model for a task type, shown next to the top-3 options. */
-  qualityTierOf?: (modelId: string, taskType: TaskType) => QualityTier | undefined;
+  /**
+   * Optional: a model's quality tier for a task type, plus one line of independent evidence.
+   * Used to break cost ties (higher tier wins) and to label the top-3 options.
+   */
+  tierInfo?: (modelId: string, taskType: TaskType) => TierInfo | undefined;
   assumptions: EngineAssumptions;
+};
+
+/** What the engine needs to know about a model's quality tier for one task type. */
+export type TierInfo = {
+  tier: QualityTier;
+  /** Short independent evidence, e.g. "LMArena WebDev: #7 of 172"; omitted if there is none. */
+  evidence?: string;
 };
 
 /** A model as shown in the report. */
@@ -184,6 +194,10 @@ export type ModelOption = ModelRef & {
   qualityTier?: QualityTier;
   /** Monthly USD cost of this line's volumes on this model, before any other lever. */
   monthlyCost: number;
+  /** true if this option is from a different provider than the line's current model. */
+  providerSwitch: boolean;
+  /** One line on what choosing this option trades off (provider, tier, evidence, residency). */
+  tradeOff: string;
 };
 
 /** The engine's result for one workload line. All money is USD per month, unrounded. */
@@ -193,6 +207,8 @@ export type LineReport = {
   currentMonthly: number;
   /** Model the line should run on after the downgrade lever (same as current if no downgrade). */
   recommendedModel: ModelRef;
+  /** true if the recommended model is from a different provider (new API key, prompt re-testing). */
+  providerSwitch: boolean;
   /** Set when the routing lever sends part of the traffic to a cheaper model. */
   routedTo?: ModelRef & { share: number };
   /** Exactly five results, in lever order: downgrade, routing, caching, batch, committed. */
