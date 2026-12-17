@@ -119,3 +119,97 @@ export type LeverResult = {
   /** One plain-English sentence explaining the change (shown to the user). */
   reason: string;
 };
+
+/* ---------------------------------------------------------------------------------------------
+ * Cost engine inputs and outputs
+ * ------------------------------------------------------------------------------------------- */
+
+/**
+ * Tunable numbers the engine depends on. Each value is shown to the user with the report.
+ * See DEFAULT_ASSUMPTIONS in `assumptions.ts` for the values and the reasoning behind them.
+ */
+export type EngineAssumptions = {
+  /** Flat discount off list price for committed capacity (0.2 = 20% off). */
+  committedDiscount: number;
+  /** Share of a line's requests easy enough for a smaller model, per task type (0–1). */
+  routingEasyShare: Readonly<Record<TaskType, number>>;
+  /**
+   * Share of traffic billed at peak rates for models with `offPeak` pricing (0–1). Named after
+   * DeepSeek, the only provider with off-peak rates today; applied to any model with `offPeak`.
+   */
+  deepseekPeakShare: number;
+  /** How long one cache write is assumed to serve reads, per provider, in minutes. */
+  cacheTtlMinutes: Readonly<Record<Provider, number>>;
+  /** Shortest repeated prefix (tokens) the provider will cache; shorter prefixes get no caching savings. */
+  minCacheablePrefixTokens: Readonly<Record<Provider, number>>;
+  /** What `ModelPrice.batchStacksWithCache` means when a model leaves it undefined. */
+  batchStacksWithCacheDefault: boolean;
+  /** Below this total monthly saving (USD) the report is flagged "already efficient". */
+  minMeaningfulSavingsUsd: number;
+  /** Above this total monthly saving (USD) the report is flagged "high savings". */
+  highSavingsUsd: number;
+};
+
+/**
+ * Everything the engine needs besides the workload, injected so tests can use small fixture
+ * catalogs. Production wiring lives in `defaultContext.ts`.
+ */
+export type EngineContext = {
+  catalog: readonly ModelPrice[];
+  /** Ids of models good enough for this task at this quality bar (from MODEL_TIERS). */
+  eligibleModels: (taskType: TaskType, quality: QualityRequirement) => readonly string[];
+  assumptions: EngineAssumptions;
+};
+
+/** A model as shown in the report. */
+export type ModelRef = {
+  id: string;
+  provider: Provider;
+  displayName: string;
+};
+
+/** One row of the "cheapest eligible models" comparison table. */
+export type ModelOption = ModelRef & {
+  tierLevel: ModelTierLevel;
+  /** Monthly USD cost of this line's volumes on this model, before any other lever. */
+  monthlyCost: number;
+};
+
+/** The engine's result for one workload line. All money is USD per month, unrounded. */
+export type LineReport = {
+  lineId: string;
+  currentModel: ModelRef;
+  currentMonthly: number;
+  /** Model the line should run on after the downgrade lever (same as current if no downgrade). */
+  recommendedModel: ModelRef;
+  /** Set when the routing lever sends part of the traffic to a cheaper model. */
+  routedTo?: ModelRef & { share: number };
+  /** Exactly five results, in lever order: downgrade, routing, caching, batch, committed. */
+  levers: readonly LeverResult[];
+  optimisedMonthly: number;
+  /** Up to three cheapest eligible models for this line, cheapest first. */
+  options: readonly ModelOption[];
+  /** One plain-English sentence summarising the biggest change. */
+  headline: string;
+};
+
+/** The engine's result for a whole workload. */
+export type Report = {
+  lines: readonly LineReport[];
+  totals: {
+    currentMonthly: number;
+    optimisedMonthly: number;
+    monthlySavings: number;
+    annualSavings: number;
+    /** Each lever's savings summed across lines; adds up to monthlySavings. */
+    savingsByLever: Readonly<Record<LeverName, number>>;
+  };
+  flags: {
+    /** monthlySavings < assumptions.minMeaningfulSavingsUsd. */
+    alreadyEfficient: boolean;
+    /** monthlySavings > assumptions.highSavingsUsd. */
+    highSavings: boolean;
+  };
+  /** The assumptions this report was computed with, so the UI can show them. */
+  assumptions: EngineAssumptions;
+};
