@@ -4,7 +4,7 @@ The app makes one kind of LLM call: the plain-English intake. It turns a descrip
 
 ## Intake prompt
 
-**PROMPT_VERSION:** `intake-v2` (in `src/intake/prompt.ts`; bump it whenever the prompt text, the worked example or the generation settings change; every successful response includes it)
+**PROMPT_VERSION:** `intake-v3` (in `src/intake/prompt.ts`; bump it whenever the prompt text, the worked example or the generation settings change; every successful response includes it)
 
 | Setting           | Value                                                                                 | Where                                        |
 | ----------------- | ------------------------------------------------------------------------------------- | -------------------------------------------- |
@@ -18,7 +18,7 @@ The app makes one kind of LLM call: the plain-English intake. It turns a descrip
 
 ### System prompt
 
-Generated from the pricing catalog by `buildSystemPrompt(MODELS)`. This is the exact text sent for `intake-v2`:
+Generated from the pricing catalog by `buildSystemPrompt(MODELS)`. This is the exact text sent for `intake-v3`:
 
 ```text
 You convert a plain-English description of a team's LLM API usage into structured workload lines for a cost calculator. You do not calculate costs, give advice or answer questions. You only extract.
@@ -94,7 +94,7 @@ The user's text is the only thing in the user turn, wrapped in delimiters:
 
 ### Response schema
 
-Sent to Gemini as `responseJsonSchema`, so generation is constrained to the catalog ids and enums. Gemini only supports part of JSON Schema, so this schema can't express every rule. The real check is the Zod schema in `src/intake/schema.ts`, which every response must pass before it reaches the browser (and the browser checks it again). Zod adds what JSON Schema can't express here: the model must belong to the stated provider, there's no number coercion, unknown keys are stripped, and `inferred` is de-duplicated.
+Sent to Gemini as `responseJsonSchema`, so generation is constrained to the catalog ids and enums. It deliberately has **no numeric bounds and no array length limits**. With them, Gemini refused every request (see "What didn't work"). The real check is the Zod schema in `src/intake/schema.ts`, which every response must pass before it reaches the browser (the browser checks it again). Zod enforces everything the schema below leaves out: all numeric bounds (0–1 for shares; 0 to 1,000,000,000 requests; 0 to 2,000,000 tokens), whole numbers, 1–10 lines, the model belonging to the stated provider, and no number coercion. It also strips unknown keys and de-duplicates `inferred`.
 
 ```json
 {
@@ -102,8 +102,6 @@ Sent to Gemini as `responseJsonSchema`, so generation is constrained to the cata
   "properties": {
     "lines": {
       "type": "array",
-      "minItems": 1,
-      "maxItems": 10,
       "items": {
         "type": "object",
         "properties": {
@@ -148,29 +146,19 @@ Sent to Gemini as `responseJsonSchema`, so generation is constrained to the cata
             "enum": ["frontier", "good_enough", "cheapest"]
           },
           "requestsPerMonth": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 1000000000
+            "type": "integer"
           },
           "avgInputTokens": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 2000000
+            "type": "integer"
           },
           "avgOutputTokens": {
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 2000000
+            "type": "integer"
           },
           "repeatedPrefixShare": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1
+            "type": "number"
           },
           "deferrableShare": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1
+            "type": "number"
           },
           "inferred": {
             "type": "array",
@@ -226,12 +214,20 @@ Sent to Gemini as `responseJsonSchema`, so generation is constrained to the cata
 
 ## Version history
 
-- `intake-v2`: thinking pinned to `minimal`. The prompt text is unchanged so far.
+- `intake-v3`: response schema without numeric bounds or array length limits (Gemini rejected the v2 schema as too complex). The prompt text is unchanged.
+- `intake-v2`: thinking pinned to `minimal`. The prompt text is unchanged.
 - `intake-v1`: first version.
 
 ## What didn't work
 
 <!-- Add findings from testing with real descriptions: input, what the model returned, what you changed. Bump PROMPT_VERSION with each prompt change. -->
+
+- **v2's response schema was rejected as too complex** (found 2026-12-18 on the first live test).
+  - Input: the brief's example sentence.
+  - Got: HTTP 502 `llm_error` in about 1 second, for every request. The dev log showed Gemini's `400 INVALID_ARGUMENT`: "The specified schema produces a constraint that has too many states for serving. Typical causes of this error are … schemas with long array length limits (especially when nested), or schemas using complex value matchers (for example, integers or numbers with minimum/maximum bounds …)".
+  - Cause: the schema had minimum/maximum bounds on all five numeric fields (up to 1,000,000,000) and `minItems`/`maxItems` on the lines array. Constrained decoding builds a state machine from them, and it was too large.
+  - Fix (`intake-v3`): those bounds were removed from the JSON Schema sent to Gemini; the enums stay. Zod still enforces every bound on the answer, and the prompt still states them. With the v3 schema, the same input returned HTTP 200 in about 4.6 s with two valid lines that closely match the worked example.
+  - Regression test: `src/intake/schema.test.ts` checks the sent schema has no `minimum`, `maximum`, `minItems` or `maxItems`.
 
 - Not yet tested against the live model. Things to watch:
   - Does a 10-line answer with `sourceQuote` fit in 1,000 output tokens? Minimal thinking still counts against that cap. If it doesn't fit, the answer arrives cut off and becomes `invalid_output`.

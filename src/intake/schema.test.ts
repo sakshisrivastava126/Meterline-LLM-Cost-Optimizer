@@ -115,6 +115,19 @@ describe("prompt", () => {
     expect(EXAMPLE_OUTPUT.lines).toHaveLength(2);
   });
 
+  it("sends Gemini a schema without numeric bounds or array length limits (v2 was rejected as too complex)", () => {
+    const sent = JSON.stringify(intakeJsonSchema(MODELS));
+    for (const keyword of ["minimum", "maximum", "minItems", "maxItems"]) {
+      expect(sent).not.toContain(`"${keyword}"`);
+    }
+  });
+
+  it("still rejects out-of-bounds answers, because Zod enforces what the sent schema leaves out", () => {
+    expect(parseIntakeOutput({ lines: Array(11).fill(valid) }, MODELS).ok).toBe(false);
+    expect(parseIntakeOutput(withLine({ repeatedPrefixShare: 2 }), MODELS).ok).toBe(false);
+    expect(parseIntakeOutput(withLine({ requestsPerMonth: -1 }), MODELS).ok).toBe(false);
+  });
+
   it("lists every catalog id, in the prompt and in the response schema", () => {
     const schemaIds = intakeJsonSchema(MODELS).properties.lines.items.properties.modelId.enum;
     for (const m of MODELS) {

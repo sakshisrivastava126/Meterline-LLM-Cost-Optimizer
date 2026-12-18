@@ -1,7 +1,5 @@
 import { z } from "zod";
 import {
-  MAX_REQUESTS_PER_MONTH,
-  MAX_TOKENS_PER_REQUEST,
   MAX_WORKLOAD_LINES,
   MIN_WORKLOAD_LINES,
   providerSchema,
@@ -104,18 +102,22 @@ export function parseIntakeOutput(raw: unknown, catalog: readonly ModelPrice[]):
 /**
  * JSON Schema sent to Gemini as `responseJsonSchema`, so generation is constrained to the catalog's
  * ids and the allowed enums. Written by hand because Gemini supports only a subset of JSON Schema
- * (no "$schema", no custom refinements); the Zod schema above is still the real check.
+ * (no "$schema", no custom refinements).
+ *
+ * Deliberately WITHOUT numeric bounds (minimum/maximum) or array length limits (minItems/maxItems):
+ * with them, Gemini refused every request with 400 INVALID_ARGUMENT, "The specified schema produces
+ * a constraint that has too many states for serving", naming "integers or numbers with
+ * minimum/maximum bounds" and "long array length limits" as typical causes (found in testing,
+ * 2026-12-18; see PROMPTS.md "What didn't work"). The bounds aren't lost: the Zod schema above
+ * enforces every bound and the 1–10 line limit on every answer, and the prompt states them.
+ * The enums stay, because they keep the model to catalog ids.
  */
 export function intakeJsonSchema(catalog: readonly ModelPrice[]) {
-  const count = (max: number) => ({ type: "integer", minimum: 0, maximum: max });
-  const share = { type: "number", minimum: 0, maximum: 1 };
   return {
     type: "object",
     properties: {
       lines: {
         type: "array",
-        minItems: MIN_WORKLOAD_LINES,
-        maxItems: MAX_WORKLOAD_LINES,
         items: {
           type: "object",
           properties: {
@@ -123,11 +125,11 @@ export function intakeJsonSchema(catalog: readonly ModelPrice[]) {
             modelId: { type: "string", enum: catalog.map((m) => m.id) },
             taskType: { type: "string", enum: [...taskTypeSchema.options] },
             quality: { type: "string", enum: [...qualitySchema.options] },
-            requestsPerMonth: count(MAX_REQUESTS_PER_MONTH),
-            avgInputTokens: count(MAX_TOKENS_PER_REQUEST),
-            avgOutputTokens: count(MAX_TOKENS_PER_REQUEST),
-            repeatedPrefixShare: share,
-            deferrableShare: share,
+            requestsPerMonth: { type: "integer" },
+            avgInputTokens: { type: "integer" },
+            avgOutputTokens: { type: "integer" },
+            repeatedPrefixShare: { type: "number" },
+            deferrableShare: { type: "number" },
             inferred: { type: "array", items: { type: "string", enum: [...INTAKE_FIELDS] } },
             sourceQuote: { type: "string" },
           },
