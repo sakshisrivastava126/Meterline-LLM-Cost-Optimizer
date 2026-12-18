@@ -65,3 +65,38 @@
 - Provide simple interface for entering data – make LLM request (with JSON response). Validate data entered. Allow customer to check/modify data. If required revert to paper-based form for entry.
 - Implement anti-abuse functionality – limit requests per IP address, restrict maximum input length and set a daily limit on expenditure on LLMs.
 - Further contact customers to secure 3 appointments (prior to 20th).
+
+## Day 3 — 2026-12-18
+
+**Hours worked:** 5
+
+**Shipped today:**
+
+- Built multi-line form (continued from Day 2) including model selector, easy-to-understand prompts, real-time form checks and ‘Try an example’ functionality. Form data is also stored (in browser) using localStorage so that it persists between sessions.
+- Linked form to cost engine to perform analysis in-browser. If self-serve cost savings are less than $50/month an unembellished message is shown stating that “you’re already saving efficiently”.
+- Added easy to understand customer information gathering process – including calling Gemini 3.5 Flash-Lite, defining a JSON schema, validating responses using Zod, displaying ‘Estimated’ indicators for guessed answers and providing an opportunity to check gathered data prior to analysing it.
+- Provided a back-up option to use the non-AI form. Appropriate messages are displayed to inform users when various issues occur (AI not enabled, API rate limit exceeded, max daily usage reached, timeout and/or errors from AI service).
+- Also implemented anti-abuse measures including limiting requests per IP address (5 per minute, 20 per day). There is also a maximum input length (2000 characters) and a pre-call daily limit on how much is spent on LLMs (in production the AI will turn off if Redis is not set up).
+- Created a PROMPTS.md file containing details of the prompt along with schema definition. Included the first real instance of something that didn’t work!
+- Initiated creation of (full) results display including summary statistics, line-by-line data and top 3 model comparison. Also included a graph to illustrate leverage and action buttons based on cost savings (to be edited if not completed).
+- Passed 111 tests (none of which actually make calls to real LLMs).
+- Contacted customers – both via social media posts and via direct messages. One customer committed to speaking with me tomorrow.
+
+**Learned:**
+
+- Gemini does not like a complex schema for structuring model responses. Limits on numbers and arrays are also considered part of this complexity. To overcome this issue – I made changes to send a less complex schema to Gemini. Number and array restrictions were then validated using my own Zod checks – ensuring that nothing became more lax.
+- Closing down (rather than leaving systems open) provides a more secure approach. Should the rate limiter not be accessible in production then the AI turns off (rather than continuing to run without protection).
+- Adding (test only) log statements is useful. Initially I did not do this and so all errors resulted in the same generic message – “AI support encountered an issue”. This made it difficult to ascertain reasons for any problems.
+
+**Stuck on:**
+
+- The initial genuine customer data collection request resulted in a 502 error (around half a second later). I initially thought that either my API key or model designation may have been incorrect. Using test only logs (with hidden API key) revealed that Google was returning an error stating "schema produces a constraint that has too many states". Stripping out number and array restrictions from the Gemini schema resolved this issue.
+- Arranged to speak to customers on a Friday. However, most of those I contacted could not speak before my cut-off date.
+
+**Tomorrow:**
+
+- Speak to customer (document this on the same day)
+- Store customer reports in Supabase. Provide customers with a shareable link to each report (with customer details and business name stripped out).
+- Collect customer emails following provision of results. Include a link to the customer report (using Resend) within the email.
+- Create variable Open Graph image (showing cost saving details) and add Twitter/X meta tags.
+- Configure Upstash and Vercel to set environment variables – enabling data collection (intake) to function on the production version of the website. (Remove this section if this has already been completed today).
