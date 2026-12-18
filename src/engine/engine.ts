@@ -265,12 +265,6 @@ function byPreference(current: ModelPrice, taskType: TaskType, ctx: EngineContex
   };
 }
 
-/** "Switches from Anthropic to Google: ..." sentence, or "" when the provider stays the same. */
-function switchNote(from: ModelPrice, to: ModelPrice): string {
-  if (from.provider === to.provider) return "";
-  return ` Switches from ${PROVIDER_LABELS[from.provider]} to ${PROVIDER_LABELS[to.provider]}: needs a new API key and prompt re-testing.`;
-}
-
 /** One-line trade-off for a top-3 option, relative to the line's current model. */
 function tradeOffFor(
   option: ModelPrice,
@@ -344,7 +338,7 @@ function applyDowngrade(
     return {
       downgraded: true,
       config: { ...config, segments: config.segments.map((s) => ({ ...s, model: best.model })) },
-      reason: `Switched from ${current.displayName} to ${best.model.displayName}, the cheapest model that meets the ${QUALITY_LABELS[line.quality]} bar for ${TASK_LABELS[line.taskType]}.${switchNote(current, best.model)}`,
+      reason: `Switched from ${current.displayName} to ${best.model.displayName}, the cheapest model that meets the ${QUALITY_LABELS[line.quality]} bar for ${TASK_LABELS[line.taskType]}.`,
     };
   }
   return {
@@ -582,6 +576,7 @@ export function calculateReport(lines: readonly WorkloadLine[], ctx: EngineConte
       committedMonthlySavings,
       monthlySavings,
       annualSavings: monthlySavings * 12,
+      selfServeAnnualSavings: selfServeMonthlySavings * 12,
       savingsByLever,
     },
     // Flags use self-serve savings only. The brief says not to invent savings: the 20% committed

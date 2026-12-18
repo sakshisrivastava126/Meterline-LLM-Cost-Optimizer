@@ -26,7 +26,7 @@ export default function Home() {
           providers and show which changes cut your spend, and why.
         </p>
         <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-          The calculation runs in your browser. Nothing you enter here is sent to a server.
+          No login. Your numbers stay in your browser unless you choose to save a report.
         </p>
       </header>
 

@@ -47,8 +47,7 @@ export function Results({ report, stale, headingRef }: Props) {
       ) : (
         <p className="text-lg text-zinc-900 dark:text-zinc-100">
           You could save <strong>{formatUsd(totals.selfServeMonthlySavings)} a month</strong> (
-          {formatUsd(totals.selfServeMonthlySavings * 12)} a year) with changes you can make
-          yourself.
+          {formatUsd(totals.selfServeAnnualSavings)} a year) with changes you can make yourself.
         </p>
       )}
 
@@ -66,8 +65,8 @@ export function Results({ report, stale, headingRef }: Props) {
         />
         <Stat
           label="Annual savings"
-          value={formatUsd(totals.annualSavings)}
-          note="Self-serve plus committed pricing, × 12."
+          value={formatUsd(totals.selfServeAnnualSavings)}
+          note="Self-serve savings × 12. Committed pricing is shown separately below."
         />
       </dl>
 

@@ -269,6 +269,7 @@ describe("calculateReport", () => {
       committedMonthlySavings,
       monthlySavings,
       annualSavings,
+      selfServeAnnualSavings,
     } = report.totals;
     expect(Math.abs(byLever - (currentMonthly - optimisedMonthly))).toBeLessThan(0.005);
     expect(
@@ -279,6 +280,9 @@ describe("calculateReport", () => {
     expect(committedMonthlySavings).toBeCloseTo(report.totals.savingsByLever.committed, 10);
     expect(monthlySavings).toBeCloseTo(currentMonthly - optimisedMonthly, 10);
     expect(annualSavings).toBeCloseTo(monthlySavings * 12, 10);
+    // The yearly figure shown to users leaves out the committed discount.
+    expect(selfServeAnnualSavings).toBeCloseTo(selfServeMonthlySavings * 12, 10);
+    expect(selfServeAnnualSavings).toBeLessThan(annualSavings);
     // Each lever fired somewhere, so the test really exercises all five.
     for (const v of Object.values(report.totals.savingsByLever)) expect(v).toBeGreaterThan(0);
   });
@@ -478,7 +482,7 @@ describe("calculateReport", () => {
     expect(l.options[0]?.id).toBe("o-small");
   });
 
-  it("flags a provider switch in the line, its reason and the options", () => {
+  it("flags a provider switch on the line and the options, not in the reason text", () => {
     const ctx = {
       ...ctxWith({ good_enough: ["o-small", "d-deep"] }),
       tierInfo: (id: string) =>
@@ -490,9 +494,8 @@ describe("calculateReport", () => {
     const l = only(calculateReport([line({ provider: "google", modelId: "g-gem" })], ctx));
     expect(l.recommendedModel.id).toBe("o-small");
     expect(l.providerSwitch).toBe(true);
-    expect(lever(l, "downgrade").reason).toContain(
-      "Switches from Google to OpenAI: needs a new API key and prompt re-testing.",
-    );
+    // The UI shows its own provider-switch note, so the reason doesn't say it a second time.
+    expect(lever(l, "downgrade").reason).not.toMatch(/Switches from|API key/);
     const small = l.options.find((o) => o.id === "o-small");
     const deep = l.options.find((o) => o.id === "d-deep");
     expect(small?.providerSwitch).toBe(true);

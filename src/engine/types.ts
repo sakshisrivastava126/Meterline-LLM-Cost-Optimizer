@@ -207,7 +207,10 @@ export type LineReport = {
   currentMonthly: number;
   /** Model the line should run on after the downgrade lever (same as current if no downgrade). */
   recommendedModel: ModelRef;
-  /** true if the recommended model is from a different provider (new API key, prompt re-testing). */
+  /**
+   * true if the recommended model is from a different provider (new API key, prompt re-testing).
+   * The UI shows this as its own note; the lever reasons don't repeat it.
+   */
   providerSwitch: boolean;
   /** Set when the routing lever sends part of the traffic to a cheaper model. */
   routedTo?: ModelRef & { share: number };
@@ -234,6 +237,8 @@ export type Report = {
     monthlySavings: number;
     /** monthlySavings × 12. */
     annualSavings: number;
+    /** selfServeMonthlySavings × 12: the yearly figure the results page shows. */
+    selfServeAnnualSavings: number;
     /** Each lever's savings summed across lines; adds up to monthlySavings. */
     savingsByLever: Readonly<Record<LeverName, number>>;
   };
