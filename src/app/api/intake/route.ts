@@ -1,4 +1,5 @@
 import { intakeDepsFromEnv } from "@/intake/deps";
+import { describeError } from "@/intake/debug";
 import { handleIntake } from "@/intake/handle";
 
 /**
@@ -10,9 +11,13 @@ import { handleIntake } from "@/intake/handle";
 export async function POST(request: Request): Promise<Response> {
   try {
     return await handleIntake(request, intakeDepsFromEnv());
-  } catch {
+  } catch (error) {
     // Unexpected wiring error: still answer in the documented shape, without details.
     console.warn("intake: unexpected error");
+    if (process.env.NODE_ENV === "development") {
+      const key = process.env.LLM_API_KEY;
+      console.warn(`intake [dev]: ${describeError(error, key ? [key] : [])}`);
+    }
     return Response.json({ ok: false, reason: "disabled" }, { status: 503 });
   }
 }

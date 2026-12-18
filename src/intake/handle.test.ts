@@ -51,6 +51,8 @@ function deps(overrides: Partial<IntakeDeps> = {}): IntakeDeps {
     timeoutMs: 50,
     now: () => NOW,
     log: () => {},
+    debug: false,
+    secrets: [],
     ...overrides,
   };
 }
@@ -187,6 +189,45 @@ describe("POST /api/intake", () => {
     );
     await call(post({ text: EXAMPLE_INPUT }), deps({ spend, llm: llm.llm }));
     expect(await spend.add(spendKey(NOW), 0)).toBeCloseTo((3000 * 0.3 + 400 * 2.5) / 1e6, 12);
+  });
+
+  it("in development, logs the provider's status and message with the key redacted; the browser gets only the reason", async () => {
+    const key = "AIzaSyTESTKEY-not-a-real-key-123456789";
+    const failing = fakeLlm(async () => {
+      throw Object.assign(new Error(`API key ${key} rejected: model not found`), { status: 404 });
+    });
+    const logs: string[] = [];
+    const { status, body } = await call(
+      post({ text: EXAMPLE_INPUT }),
+      deps({ llm: failing.llm, debug: true, secrets: [key], log: (m) => logs.push(m) }),
+    );
+    expect(status).toBe(502);
+    expect(body).toEqual({ ok: false, reason: "llm_error" });
+    const detail = logs.find((m) => m.startsWith("intake [dev]:"));
+    expect(detail).toContain("status 404: API key [redacted] rejected: model not found");
+    expect(logs.join("\n")).not.toContain(key);
+  });
+
+  it("outside development, logs no provider details", async () => {
+    const failing = fakeLlm(async () => {
+      throw Object.assign(new Error("quota exceeded"), { status: 429 });
+    });
+    const logs: string[] = [];
+    await call(post({ text: EXAMPLE_INPUT }), deps({ llm: failing.llm, log: (m) => logs.push(m) }));
+    expect(logs).toEqual(["intake: provider error"]);
+  });
+
+  it("in development, logs why output was invalid (finish reason and issues, not the output)", async () => {
+    const llm = fakeLlm(async () => ({
+      output: '{"lines": [{"provider": "openai", "modelId": "gpt-6.2',
+      finishReason: "MAX_TOKENS",
+    }));
+    const logs: string[] = [];
+    await call(
+      post({ text: EXAMPLE_INPUT }),
+      deps({ llm: llm.llm, debug: true, log: (m) => logs.push(m) }),
+    );
+    expect(logs).toContain("intake [dev]: finishReason=MAX_TOKENS; Output is not valid JSON");
   });
 
   it("fails closed when the limiter or counter is unreachable", async () => {

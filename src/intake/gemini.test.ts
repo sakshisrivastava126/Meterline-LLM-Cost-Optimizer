@@ -1,4 +1,8 @@
-import type { GenerateContentParameters, GenerateContentResponse } from "@google/genai";
+import {
+  FinishReason,
+  type GenerateContentParameters,
+  type GenerateContentResponse,
+} from "@google/genai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
@@ -11,6 +15,7 @@ const generateContent =
 
 vi.mock("@google/genai", () => ({
   ThinkingLevel: { MINIMAL: "MINIMAL" },
+  FinishReason: { MAX_TOKENS: "MAX_TOKENS" },
   GoogleGenAI: class {
     models = { generateContent };
   },
@@ -49,6 +54,17 @@ describe("Gemini intake adapter", () => {
       output: '{"lines":[]}',
       usage: { inputTokens: 2100, outputTokens: 345 },
     });
+  });
+
+  it("passes through the finish reason", async () => {
+    generateContent.mockResolvedValue({
+      text: '{"lines": [',
+      candidates: [{ finishReason: FinishReason.MAX_TOKENS }],
+    });
+    const result = await createGeminiIntakeLlm("k").extract("x".repeat(20), {
+      signal: new AbortController().signal,
+    });
+    expect(result.finishReason).toBe("MAX_TOKENS");
   });
 
   it("reports no usage when the response has none (the estimate then stays counted)", async () => {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ModelPrice } from "@/engine/types";
+import { describeError } from "./debug";
 import type { IntakeLlm } from "./llm";
 import type { RateLimiter } from "./limits";
 import { PROMPT_VERSION } from "./prompt";
@@ -59,6 +60,13 @@ export type IntakeDeps = {
   now: () => Date;
   /** Logs a short server-side note. Never receives the user's text or any key. */
   log: (message: string) => void;
+  /**
+   * Development only: also log the cause of failures (provider status + message, validation issues,
+   * finish reason). Nothing extra is ever sent to the browser either way.
+   */
+  debug: boolean;
+  /** Values to redact from debug logs (the API key). */
+  secrets: readonly string[];
 };
 
 const bodySchema = z.object({ text: z.string() });
@@ -134,12 +142,14 @@ export async function handleIntake(request: Request, deps: IntakeDeps): Promise<
     }, deps.timeoutMs);
   });
   let output: unknown;
+  let finishReason: string | undefined;
   try {
     const result = await Promise.race([
       deps.llm.extract(text, { signal: controller.signal }),
       timeout,
     ]);
     output = result.output;
+    finishReason = result.finishReason;
     await settleSpend(
       deps.spend,
       key,
@@ -150,6 +160,7 @@ export async function handleIntake(request: Request, deps: IntakeDeps): Promise<
     // No usage on failure: the reserved estimate stays counted (see settleSpend).
     if (error instanceof TimeoutError || controller.signal.aborted) return fail("timeout");
     deps.log("intake: provider error");
+    if (deps.debug) deps.log(`intake [dev]: ${describeError(error, deps.secrets)}`);
     return fail("llm_error");
   } finally {
     clearTimeout(timer);
@@ -159,6 +170,12 @@ export async function handleIntake(request: Request, deps: IntakeDeps): Promise<
   const parsed = parseIntakeOutput(output, deps.catalog);
   if (!parsed.ok) {
     deps.log(`intake: invalid output (${parsed.error}, ${parsed.issues.length} issues)`);
+    if (deps.debug) {
+      // Field paths and rule messages only, not the output itself (it can quote the user's text).
+      deps.log(
+        `intake [dev]: finishReason=${finishReason ?? "unknown"}; ${parsed.issues.slice(0, 8).join("; ")}`,
+      );
+    }
     return fail("invalid_output");
   }
   return Response.json({

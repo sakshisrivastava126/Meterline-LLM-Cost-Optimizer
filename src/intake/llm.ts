@@ -7,7 +7,12 @@
  */
 export type LlmUsage = { inputTokens: number; outputTokens: number };
 
-export type LlmResult = { output: unknown; usage?: LlmUsage };
+export type LlmResult = {
+  output: unknown;
+  usage?: LlmUsage;
+  /** Why generation stopped (e.g. "STOP", "MAX_TOKENS", "SAFETY"), when the provider says. */
+  finishReason?: string;
+};
 
 export interface IntakeLlm {
   /** Throws on provider errors; must stop waiting when `signal` aborts. */

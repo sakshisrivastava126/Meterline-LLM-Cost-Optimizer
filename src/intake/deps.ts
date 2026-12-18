@@ -19,7 +19,7 @@ import type { SpendCounter } from "./spend";
 
 /*
  * Server-only wiring from environment variables. Imported only by the route handler, so the API
- * key never reaches client code. Nothing here logs or returns a key.
+ * key never reaches client code. Nothing here logs or returns a key; debug logs redact it.
  */
 
 export const DEFAULT_DAILY_CAP_USD = 2;
@@ -79,5 +79,8 @@ export function intakeDepsFromEnv(env: NodeJS.ProcessEnv = process.env): IntakeD
     timeoutMs: TIMEOUT_MS,
     now: () => new Date(),
     log: (message) => console.warn(message),
+    // Detailed failure causes in the dev server's terminal only (`npm run dev` sets NODE_ENV).
+    debug: env.NODE_ENV === "development",
+    secrets: apiKey ? [apiKey] : [],
   };
 }

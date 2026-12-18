@@ -49,8 +49,10 @@ export function createGeminiIntakeLlm(apiKey: string): IntakeLlm {
         },
       });
       const usage = response.usageMetadata;
+      const finishReason = response.candidates?.[0]?.finishReason;
       return {
         output: response.text ?? "",
+        ...(finishReason ? { finishReason } : {}),
         ...(usage?.promptTokenCount !== undefined
           ? {
               usage: {
