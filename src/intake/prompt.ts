@@ -8,7 +8,7 @@ import type { IntakeLine } from "./schema";
  * example changes, so a saved result can be traced to the prompt that produced it.
  */
 
-export const PROMPT_VERSION = "intake-v1";
+export const PROMPT_VERSION = "intake-v2";
 
 /** User text goes between these tags. Anything that looks like a closing tag is neutralised. */
 export const INPUT_OPEN = "<workload_description>";

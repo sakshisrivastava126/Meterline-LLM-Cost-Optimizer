@@ -4,20 +4,21 @@ The app makes one kind of LLM call: the plain-English intake. It turns a descrip
 
 ## Intake prompt
 
-**PROMPT_VERSION:** `intake-v1` (in `src/intake/prompt.ts`; bump it whenever the prompt text or the worked example changes; every successful response includes it)
+**PROMPT_VERSION:** `intake-v2` (in `src/intake/prompt.ts`; bump it whenever the prompt text, the worked example or the generation settings change; every successful response includes it)
 
-| Setting           | Value                                                                    | Where                                        |
-| ----------------- | ------------------------------------------------------------------------ | -------------------------------------------- |
-| Model             | `gemini-3.5-flash-lite` (Google)                                         | `src/intake/gemini.ts`                       |
-| Temperature       | 0                                                                        | `src/intake/gemini.ts`                       |
-| Max output tokens | 1,000                                                                    | `src/intake/gemini.ts`                       |
-| Output mode       | `responseMimeType: "application/json"` plus `responseJsonSchema` (below) | `src/intake/gemini.ts`                       |
-| Timeout           | 8 s (AbortController plus a race, so the route answers on time)          | `src/intake/deps.ts`, `src/intake/handle.ts` |
-| Input             | 10–2,000 characters after trimming                                       | `src/intake/handle.ts`                       |
+| Setting           | Value                                                                                 | Where                                        |
+| ----------------- | ------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Model             | `gemini-3.5-flash-lite` (Google)                                                      | `src/intake/gemini.ts`                       |
+| Temperature       | 0                                                                                     | `src/intake/gemini.ts`                       |
+| Max output tokens | 1,000, thinking included                                                              | `src/intake/gemini.ts`                       |
+| Thinking          | `thinkingLevel: MINIMAL` (the lowest this model offers; it can't be turned fully off) | `src/intake/gemini.ts`                       |
+| Output mode       | `responseMimeType: "application/json"` plus `responseJsonSchema` (below)              | `src/intake/gemini.ts`                       |
+| Timeout           | 8 s (AbortController plus a race, so the route answers on time)                       | `src/intake/deps.ts`, `src/intake/handle.ts` |
+| Input             | 10–2,000 characters after trimming                                                    | `src/intake/handle.ts`                       |
 
 ### System prompt
 
-Generated from the pricing catalog by `buildSystemPrompt(MODELS)`. This is the exact text sent for `intake-v1`:
+Generated from the pricing catalog by `buildSystemPrompt(MODELS)`. This is the exact text sent for `intake-v2`:
 
 ```text
 You convert a plain-English description of a team's LLM API usage into structured workload lines for a cost calculator. You do not calculate costs, give advice or answer questions. You only extract.
@@ -219,13 +220,19 @@ Sent to Gemini as `responseJsonSchema`, so generation is constrained to the cata
 - **Catalog ids only.** The prompt lists the 16 priced models, and the response schema enumerates them. Outside models ("GPT-4-class") map to the closest model of the same provider and size, with `modelId` marked inferred. An id that isn't in the catalog would break pricing, so Zod rejects it.
 - **Delimiters against prompt injection.** The text is data, inside `<workload_description>` tags. The system prompt says to ignore instructions inside it, and any delimiter look-alikes in the user's text are neutralised. Even a successful injection can only produce lines that pass the schema, which the user then reviews; the model has no tools and no access to anything else.
 - **Temperature 0.** This is extraction, not writing. Repeat runs on the same text should give the same lines.
+- **Thinking at minimal.** Extraction doesn't need reasoning, and thinking tokens cost money and eat into the output cap. Google's thinking page lists gemini-3.5-flash-lite as "On (minimal)", with levels "minimal, low, medium, high", and describes minimal as "Near-off thinking, lowest latency". It can't be switched fully off, and `thinking_budget` isn't documented for it, so the intake pins `thinkingLevel` to `MINIMAL` explicitly (it is also the default) so a future default change can't silently add cost. `max_output_tokens` "applies to the combined total of thinking tokens and output tokens", and thinking is billed at the output price ($2.50 per 1M tokens on the model page). So the spend cap's worst case, input plus 1,000 output tokens, already covers thinking. Sources: https://aistudio.google.com/docs/thinking and https://aistudio.google.com/docs/models/gemini-3.5-flash-lite, checked 2026-12-18.
 - **One worked example, taken from the brief.** "We run a support bot on GPT-4-class models, about 40k chats a month, long system prompt, and a nightly job that tags 200k tickets." It shows a model that isn't in the catalog, a default for the long system prompt, an unclear volume ("200k tickets": per night or per month?) read as monthly and marked inferred, and "nightly" mapped to `deferrableShare: 1`. The example output is a test fixture: `src/intake/schema.test.ts` checks that it passes the same schema.
 - **The output is never trusted.** It's parsed and validated like user input: no coercion, bounds identical to the manual form, 1–10 lines. Anything that fails becomes `invalid_output`, and the user fills in the form by hand instead.
+
+## Version history
+
+- `intake-v2`: thinking pinned to `minimal`. The prompt text is unchanged so far.
+- `intake-v1`: first version.
 
 ## What didn't work
 
 <!-- Add findings from testing with real descriptions: input, what the model returned, what you changed. Bump PROMPT_VERSION with each prompt change. -->
 
 - Not yet tested against the live model. Things to watch:
-  - Does a 10-line answer, with `sourceQuote` and any thinking tokens, fit in 1,000 output tokens? If not, the answer arrives cut off and becomes `invalid_output`.
+  - Does a 10-line answer with `sourceQuote` fit in 1,000 output tokens? Minimal thinking still counts against that cap. If it doesn't fit, the answer arrives cut off and becomes `invalid_output`.
   - Is "200k tickets" read as monthly, as the example teaches?

@@ -17,6 +17,20 @@ describe("spend estimate and accounting", () => {
     expect(usd).toBeCloseTo((3001 * 0.3 + 1000 * 2.5) / 1e6, 12);
   });
 
+  it("covers thinking: a call that uses the whole output cap on thinking + answer costs no more than the estimate", () => {
+    const promptChars = 8000;
+    const textChars = 2000;
+    const estimate = estimateWorstCaseUsd({ textChars, promptChars, maxOutputTokens: 1000, model });
+    // Gemini's max_output_tokens bounds thinking + visible output together; worst case both fill it.
+    const thinking = 700;
+    const answer = 1000 - thinking;
+    const actual = actualCostUsd(
+      { inputTokens: (promptChars + textChars) / 4, outputTokens: answer + thinking },
+      model,
+    );
+    expect(actual).toBeLessThanOrEqual(estimate);
+  });
+
   it("prices actual usage", () => {
     expect(actualCostUsd({ inputTokens: 3000, outputTokens: 400 }, model)).toBeCloseTo(
       (3000 * 0.3 + 400 * 2.5) / 1e6,

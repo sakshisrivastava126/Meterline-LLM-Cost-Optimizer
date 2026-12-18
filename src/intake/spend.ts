@@ -22,7 +22,9 @@ const tokensFor = (chars: number) => Math.ceil(chars / CHARS_PER_TOKEN);
 
 /**
  * Worst-case cost of one call: input ≈ (user text + everything else we send) / 4 tokens, and
- * output at the max_tokens cap.
+ * output at the max_output_tokens cap. Thinking tokens are inside that cap (Gemini's cap covers
+ * thinking + visible output together) and billed at the output price, so the worst case already
+ * includes them: no separate thinking allowance is needed for the intake model.
  */
 export function estimateWorstCaseUsd(args: {
   textChars: number;
