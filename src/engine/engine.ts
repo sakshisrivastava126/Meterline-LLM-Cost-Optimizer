@@ -14,6 +14,7 @@ import type {
   TaskType,
   WorkloadLine,
 } from "./types";
+import { PROVIDER_LABELS } from "./labels";
 
 /*
  * The cost engine: pure, deterministic, no I/O. All money is USD per month, unrounded.
@@ -51,15 +52,6 @@ const QUALITY_LABELS: Record<QualityRequirement, string> = {
   frontier: "frontier",
   good_enough: "good-enough",
   cheapest: "cheapest-that-works",
-};
-
-const PROVIDER_LABELS: Record<Provider, string> = {
-  openai: "OpenAI",
-  anthropic: "Anthropic",
-  google: "Google",
-  mistral: "Mistral",
-  deepseek: "DeepSeek",
-  groq: "Groq",
 };
 
 // ---------------------------------------------------------------------------------------------
