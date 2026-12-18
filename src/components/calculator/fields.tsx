@@ -15,6 +15,8 @@ type FieldProps = {
   label: string;
   help?: string;
   error?: string;
+  /** true if the AI intake guessed this value: shows an "Estimated" badge until the user edits it. */
+  estimated?: boolean;
   /** Renders the control, given the attributes that tie it to its help and error text. */
   children: (a11y: { id: string; "aria-describedby"?: string; "aria-invalid"?: true }) => ReactNode;
 };
@@ -23,7 +25,7 @@ type FieldProps = {
  * Label + control + help + inline error. The control is described by its help and error text
  * (aria-describedby) and marked aria-invalid while it has an error, so screen readers announce both.
  */
-export function Field({ id, label, help, error, children }: FieldProps) {
+export function Field({ id, label, help, error, estimated, children }: FieldProps) {
   const describedBy = [help ? `${id}-help` : null, error ? `${id}-error` : null]
     .filter(Boolean)
     .join(" ");
@@ -31,6 +33,12 @@ export function Field({ id, label, help, error, children }: FieldProps) {
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
         {label}
+        {/* Inside the label, so it's part of the field's accessible name; text, not just colour. */}
+        {estimated && (
+          <span className="ml-2 inline-block rounded bg-sky-100 px-1.5 py-0.5 text-xs font-semibold text-sky-900 dark:bg-sky-950 dark:text-sky-200">
+            Estimated<span className="sr-only"> by the AI helper, please check</span>
+          </span>
+        )}
       </label>
       {children({
         id,
@@ -56,6 +64,7 @@ type TextInputProps = {
   label: string;
   help?: string;
   error?: string;
+  estimated?: boolean;
   value: string;
   onChange: (value: string) => void;
   /** "numeric" for whole numbers, "decimal" for percentages: picks the right mobile keyboard. */
@@ -72,13 +81,14 @@ export function NumberField({
   label,
   help,
   error,
+  estimated,
   value,
   onChange,
   inputMode,
   suffix,
 }: TextInputProps) {
   return (
-    <Field id={id} label={label} help={help} error={error}>
+    <Field id={id} label={label} help={help} error={error} estimated={estimated}>
       {(a11y) => (
         <div className="relative">
           <input

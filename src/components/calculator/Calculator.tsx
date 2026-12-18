@@ -8,9 +8,17 @@ import { defaultContext } from "@/engine/defaultContext";
 import { calculateReport } from "@/engine/engine";
 import { MAX_WORKLOAD_LINES } from "@/engine/schema";
 import type { Report } from "@/engine/types";
+import type { ExtractedLine } from "@/intake/toForm";
 import { exampleLines } from "@/workload/defaults";
-import { FIELD_ORDER, toWorkloadLines, type FormLine } from "@/workload/formValues";
+import {
+  FIELD_ORDER,
+  formFieldFor,
+  toWorkloadLines,
+  type FormField,
+  type FormLine,
+} from "@/workload/formValues";
 import { workloadStore } from "@/workload/store";
+import { IntakeBox } from "./IntakeBox";
 import { Results } from "./Results";
 import { WorkloadLineFields, fieldId } from "./WorkloadLineFields";
 
@@ -44,6 +52,15 @@ export function Calculator() {
   const [showErrors, setShowErrors] = useState(false);
   const [calculated, setCalculated] = useState<Calculated | null>(null);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
+  /**
+   * What the AI intake guessed, per line id. Not saved: after a reload the values stay but the
+   * badges go, since the user has had the chance to check them.
+   */
+  const [extracted, setExtracted] = useState<
+    Record<string, { estimated: FormField[]; sourceQuote?: string }>
+  >({});
+  const [reviewing, setReviewing] = useState(false);
+  const reviewBanner = useRef<HTMLDivElement>(null);
 
   const conversion = useMemo(() => toWorkloadLines(lines, MODELS), [lines]);
   const errors = showErrors && !conversion.ok ? conversion.errors : {};
@@ -57,6 +74,48 @@ export function Calculator() {
     if (calculated) resultsHeading.current?.focus();
   }, [calculated]);
 
+  // After an extraction, move focus to the review banner so it's read out first.
+  useEffect(() => {
+    if (reviewing) reviewBanner.current?.focus();
+  }, [reviewing]);
+
+  function onExtracted(result: ExtractedLine[]) {
+    setLines(result.map((r) => r.line));
+    setExtracted(
+      Object.fromEntries(
+        result.map((r) => [
+          r.line.id,
+          { estimated: r.estimated, ...(r.sourceQuote ? { sourceQuote: r.sourceQuote } : {}) },
+        ]),
+      ),
+    );
+    setShowErrors(false);
+    setCalculated(null);
+    setReviewing(true);
+  }
+
+  /** On any intake failure the manual form takes over: focus its first field. */
+  function focusManualForm() {
+    const first = workloadStore.getState().lines[0];
+    if (first) document.getElementById(fieldId(first.id, "model"))?.focus();
+  }
+
+  /** Editing a field counts as checking it, so its "Estimated" badge goes. */
+  function onLineChange(id: string, patch: Partial<Omit<FormLine, "id">>) {
+    updateLine(id, patch);
+    const edited = Object.keys(patch)
+      .map(formFieldFor)
+      .filter((f): f is FormField => f !== undefined);
+    setExtracted((current) => {
+      const entry = current[id];
+      if (!entry) return current;
+      return {
+        ...current,
+        [id]: { ...entry, estimated: entry.estimated.filter((f) => !edited.includes(f)) },
+      };
+    });
+  }
+
   function calculate(formLines: readonly FormLine[]) {
     const result = toWorkloadLines(formLines, MODELS);
     if (!result.ok) {
@@ -68,6 +127,7 @@ export function Calculator() {
       return;
     }
     setShowErrors(false);
+    setReviewing(false);
     setCalculated({
       report: calculateReport(result.lines, defaultContext),
       inputs: JSON.stringify(formLines),
@@ -81,18 +141,39 @@ export function Calculator() {
 
   function tryExample() {
     const example = exampleLines();
+    setExtracted({});
     setLines(example);
     calculate(example);
   }
 
   function onReset() {
     reset();
+    setExtracted({});
+    setReviewing(false);
     setShowErrors(false);
     setCalculated(null);
   }
 
   return (
     <div>
+      <IntakeBox onExtracted={onExtracted} onFailed={focusManualForm} />
+
+      {reviewing && (
+        <div
+          ref={reviewBanner}
+          tabIndex={-1}
+          role="status"
+          className="mb-4 rounded-md border border-sky-300 bg-sky-50 px-4 py-3 text-zinc-900 focus:outline-none dark:border-sky-800 dark:bg-sky-950 dark:text-zinc-100"
+        >
+          <p className="font-semibold">Check these values before calculating.</p>
+          <p className="mt-1 text-sm">
+            The AI filled in {lines.length} {lines.length === 1 ? "workload" : "workloads"} from
+            your description. Fields marked &ldquo;Estimated&rdquo; were guessed, not read from your
+            text; edit any that are wrong, then click Calculate savings.
+          </p>
+        </div>
+      )}
+
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <button type="button" onClick={tryExample} className={secondaryButton}>
           Try an example
@@ -115,8 +196,10 @@ export function Calculator() {
               line={line}
               index={i}
               errors={errors[line.id] ?? {}}
+              estimated={extracted[line.id]?.estimated ?? []}
+              sourceQuote={extracted[line.id]?.sourceQuote}
               canRemove={lines.length > 1}
-              onChange={(patch) => updateLine(line.id, patch)}
+              onChange={(patch) => onLineChange(line.id, patch)}
               onRemove={() => removeLine(line.id)}
             />
           ))}

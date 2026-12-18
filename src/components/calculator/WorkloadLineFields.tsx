@@ -29,13 +29,26 @@ type Props = {
   line: FormLine;
   index: number;
   errors: LineErrors;
+  /** Fields the AI intake guessed; each shows an "Estimated" badge. */
+  estimated: readonly FormField[];
+  /** The phrase from the user's description this line came from, if it came from the AI intake. */
+  sourceQuote?: string;
   canRemove: boolean;
   onChange: (patch: Partial<Omit<FormLine, "id">>) => void;
   onRemove: () => void;
 };
 
 /** One workload line: a fieldset with every input for that line. */
-export function WorkloadLineFields({ line, index, errors, canRemove, onChange, onRemove }: Props) {
+export function WorkloadLineFields({
+  line,
+  index,
+  errors,
+  estimated,
+  sourceQuote,
+  canRemove,
+  onChange,
+  onRemove,
+}: Props) {
   const id = (field: FormField) => fieldId(line.id, field);
   const title = `Workload ${index + 1}`;
 
@@ -57,6 +70,11 @@ export function WorkloadLineFields({ line, index, errors, canRemove, onChange, o
         <legend className="mb-4 text-base font-semibold text-zinc-900 dark:text-zinc-100">
           {title}
         </legend>
+        {sourceQuote && (
+          <p className="-mt-2 mb-4 text-sm text-zinc-600 italic dark:text-zinc-400">
+            From your description: &ldquo;{sourceQuote}&rdquo;
+          </p>
+        )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
@@ -65,6 +83,7 @@ export function WorkloadLineFields({ line, index, errors, canRemove, onChange, o
               label="Model you use today"
               help="Grouped by provider."
               error={errors.model}
+              estimated={estimated.includes("model")}
             >
               {(a11y) => (
                 <select
@@ -95,6 +114,7 @@ export function WorkloadLineFields({ line, index, errors, canRemove, onChange, o
             label="What it does"
             help="Model quality is judged per task."
             error={errors.taskType}
+            estimated={estimated.includes("taskType")}
           >
             {(a11y) => (
               <select
@@ -120,6 +140,7 @@ export function WorkloadLineFields({ line, index, errors, canRemove, onChange, o
             label="Quality you need"
             help="How much quality you'd trade for a lower bill."
             error={errors.quality}
+            estimated={estimated.includes("quality")}
           >
             {(a11y) => (
               <select
@@ -146,6 +167,7 @@ export function WorkloadLineFields({ line, index, errors, canRemove, onChange, o
               label="Requests per month"
               help="API calls this workload makes in a month."
               error={errors.requestsPerMonth}
+              estimated={estimated.includes("requestsPerMonth")}
               value={line.requestsPerMonth}
               onChange={(v) => onChange({ requestsPerMonth: v })}
               inputMode="numeric"
@@ -157,6 +179,7 @@ export function WorkloadLineFields({ line, index, errors, canRemove, onChange, o
             label="Average input tokens per request"
             help={`Everything you send, including the system prompt. ${TOKEN_HELP}`}
             error={errors.avgInputTokens}
+            estimated={estimated.includes("avgInputTokens")}
             value={line.avgInputTokens}
             onChange={(v) => onChange({ avgInputTokens: v })}
             inputMode="numeric"
@@ -166,6 +189,7 @@ export function WorkloadLineFields({ line, index, errors, canRemove, onChange, o
             label="Average output tokens per request"
             help={`What the model writes back. ${TOKEN_HELP}`}
             error={errors.avgOutputTokens}
+            estimated={estimated.includes("avgOutputTokens")}
             value={line.avgOutputTokens}
             onChange={(v) => onChange({ avgOutputTokens: v })}
             inputMode="numeric"
@@ -176,6 +200,7 @@ export function WorkloadLineFields({ line, index, errors, canRemove, onChange, o
             label="Repeated prefix (%)"
             help="Share of each prompt that's the same every time, e.g. system prompt."
             error={errors.repeatedPrefixPct}
+            estimated={estimated.includes("repeatedPrefixPct")}
             value={line.repeatedPrefixPct}
             onChange={(v) => onChange({ repeatedPrefixPct: v })}
             inputMode="decimal"
@@ -186,6 +211,7 @@ export function WorkloadLineFields({ line, index, errors, canRemove, onChange, o
             label="Can wait up to 24h (%)"
             help="Share of requests that don't need an answer right away, e.g. nightly jobs."
             error={errors.deferrablePct}
+            estimated={estimated.includes("deferrablePct")}
             value={line.deferrablePct}
             onChange={(v) => onChange({ deferrablePct: v })}
             inputMode="decimal"

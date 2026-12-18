@@ -98,6 +98,9 @@ const SCHEMA_TO_FIELD: Partial<Record<PropertyKey, FormField>> = {
   deferrableShare: "deferrablePct",
 };
 
+/** The form field that shows a WorkloadLine key (provider and modelId share the model select). */
+export const formFieldFor = (key: string): FormField | undefined => SCHEMA_TO_FIELD[key];
+
 /**
  * Reads a number the way people type it: surrounding spaces, thousands separators ("1,000" or
  * "1 000") and a trailing "%" are allowed. Returns null for empty input and NaN for anything else
