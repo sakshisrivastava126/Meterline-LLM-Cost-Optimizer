@@ -100,3 +100,39 @@
 - Collect customer emails following provision of results. Include a link to the customer report (using Resend) within the email.
 - Create variable Open Graph image (showing cost saving details) and add Twitter/X meta tags.
 - Configure Upstash and Vercel to set environment variables – enabling data collection (intake) to function on the production version of the website. (Remove this section if this has already been completed today).
+
+## Day 4 — 2026-12-19
+
+**Hours worked:** 6
+
+**Shipped today:**
+
+- Created a complete results interface including key head-line information (present, optimised and annual self-serve savings) and ‘recommended action’ cards (with one line explanation) for each workload. Also created a top-three models table (cost & quality and compromise) and a customised SVG graph showing savings for each lever – together with a ‘View as table’ option for screen-readers.
+- Added ‘if already efficient’ and low-savings price-reduction prompts, along with ‘Save this report’ (as default) and a Meterline section for savings >$1,000 per month.
+- Revised the Meterline prompt to take advantage of its routing functionality (to realise savings – without needing to make any changes) rather than just the 20% discount.
+- Configured Supabase and created a ‘reports’ table with Row Level Security – the public key cannot access or modify this.
+- Saved reports receive both a public URL (/r/) and a read-only copy. There is also a dynamic Open Graph image (with savings amount) and Twitter/X metadata.
+- Each saved report is re-calculated by the server and so no-one can post false savings reports using our URLs (tested with a $9,999,999 false claim).
+- 136 tests passed.
+- Customer: For example, spoke to an AI product developer working with start-ups – or did not. Sent some queries via WhatsApp to an AI/ML professional who requested them.
+
+**Learned:**
+
+- A shared URL is key to driving further engagement – hence the savings amount must be displayed in the preview. Simple URLs are not clicked.
+- Never rely on data sent from a user’s browser. Server-side re-calculation is low-cost and prevents people posting false reports.
+- In Supabase, avoiding Row Level Security does not provide access to a table – the server key still requires specific permissions to be allowed to do so.
+- Meterline provides an automated way of switching (to realise savings) via its router – not just providing a 20% off discount. Initially, however, the prompt was based around the discount and appeared to suggest that a $92/month ‘extra’ was available alongside $2,359/month in savings.
+
+**Stuck on:**
+
+- Initial attempt to save a report failed as the relevant table had not been created (as I had not executed the SQL). Then, a second error occurred – ‘permission denied’ as the database migration had never provided permission for the server role. Adding ‘grant select, insert … to service_role’ resolved this.
+- More recently, Supabase refers to two types of keys as ‘publishable’ and ‘secret’ – rather than ‘anon’ and ‘service_role’, which required some investigation.
+- Customers also made contact at the weekend. Whilst agreeing, they frequently did not specify when.
+
+**Tomorrow:**
+
+- Add all the required environment variables (Upstash, Supabase, Gemini and SITE_URL) to Vercel and re-deploy – to enable AI input and report saving functionality on the production website.
+- Capture emails following report generation and store in Supabase. An email from Resend includes a link to the relevant report. Also allow customers to sign-up for price reduction notifications.
+- Test Lighthouse on phones and address any issues below required standards.
+- Document customer contacts and then create GTM.md, UNIT_ECONOMICS.md, METRICS.md, LANDING_COPY.md, ARCHITECTURE.md, TESTS.md and RETRO.md.
+- Take screenshots and produce a demonstration video for the README.
