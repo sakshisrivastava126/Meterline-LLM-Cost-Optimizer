@@ -7,7 +7,7 @@ import { MODELS } from "@/data/pricing";
 import { defaultContext } from "@/engine/defaultContext";
 import { calculateReport } from "@/engine/engine";
 import { MAX_WORKLOAD_LINES } from "@/engine/schema";
-import type { Report } from "@/engine/types";
+import type { Report, WorkloadLine } from "@/engine/types";
 import type { ExtractedLine } from "@/intake/toForm";
 import { exampleLines } from "@/workload/defaults";
 import {
@@ -26,6 +26,8 @@ type Calculated = {
   report: Report;
   /** The form lines it was calculated from. */
   lines: FormLine[];
+  /** The same lines, validated: what saving the report sends to the server. */
+  workload: WorkloadLine[];
   /** The same lines as JSON, to tell whether the form has changed since. */
   inputs: string;
 };
@@ -149,6 +151,7 @@ export function Calculator() {
     setCalculated({
       report: calculateReport(result.lines, defaultContext),
       lines: snapshot,
+      workload: result.lines,
       inputs: JSON.stringify(snapshot),
     });
   }
@@ -256,8 +259,12 @@ export function Calculator() {
         <ResultsView
           report={calculated.report}
           lines={calculated.lines}
-          stale={stale}
-          headingRef={resultsHeading}
+          live={{
+            stale,
+            headingRef: resultsHeading,
+            workload: calculated.workload,
+            saveKey: calculated.inputs,
+          }}
         />
       )}
     </div>
@@ -272,6 +279,7 @@ function recalculate(formLines: FormLine[] | null): Calculated | null {
   return {
     report: calculateReport(result.lines, defaultContext),
     lines: formLines,
+    workload: result.lines,
     inputs: JSON.stringify(formLines),
   };
 }

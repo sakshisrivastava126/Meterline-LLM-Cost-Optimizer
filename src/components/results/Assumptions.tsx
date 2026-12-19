@@ -1,6 +1,6 @@
 import { CHECKED_ON } from "@/data/pricing";
 import { TIERS_CHECKED_ON } from "@/data/tiers";
-import { formatUsd } from "@/engine/format";
+import { formatIsoDate, formatUsd } from "@/engine/format";
 import { PROVIDER_LABELS } from "@/engine/labels";
 import type { EngineAssumptions, Provider } from "@/engine/types";
 import { TASK_OPTIONS } from "@/components/calculator/labels";
@@ -9,13 +9,7 @@ const REPO = "https://github.com/sakshisrivastava126/Meterline-LLM-Cost-Optimize
 
 const pct = (share: number, digits = 0) => `${(share * 100).toFixed(digits)}%`;
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** "2026-12-16" → "16 Dec 2026", without the browser's locale (same text everywhere). */
-function formatDate(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return y && m && d ? `${d} ${MONTHS[m - 1]} ${y}` : iso;
-}
+const formatDate = formatIsoDate;
 
 const perProvider = (values: Readonly<Record<Provider, number>>, unit: (n: number) => string) =>
   (Object.keys(PROVIDER_LABELS) as Provider[])
@@ -25,7 +19,19 @@ const perProvider = (values: Readonly<Record<Provider, number>>, unit: (n: numbe
 const linkClass = "font-medium text-emerald-700 underline underline-offset-4 dark:text-emerald-400";
 
 /** Every number the report depends on, in plain English. Collapsed by default. */
-export function Assumptions({ assumptions: a }: { assumptions: EngineAssumptions }) {
+type Props = {
+  assumptions: EngineAssumptions;
+  /** Pricing date the report was computed with (a saved report's own); defaults to today's data. */
+  pricingCheckedOn?: string;
+  /** Tier-data date, or null when unknown (saved reports don't store it, so it's left out). */
+  tiersCheckedOn?: string | null;
+};
+
+export function Assumptions({
+  assumptions: a,
+  pricingCheckedOn = CHECKED_ON,
+  tiersCheckedOn = TIERS_CHECKED_ON,
+}: Props) {
   const items: { term: string; detail: string }[] = [
     {
       term: "Meterline committed pricing",
@@ -59,7 +65,9 @@ export function Assumptions({ assumptions: a }: { assumptions: EngineAssumptions
     },
     {
       term: "Data checked",
-      detail: `Prices checked against each provider's official pricing page on ${formatDate(CHECKED_ON)}; quality tiers checked on ${formatDate(TIERS_CHECKED_ON)}.`,
+      detail:
+        `Prices checked against each provider's official pricing page on ${formatDate(pricingCheckedOn)}` +
+        (tiersCheckedOn ? `; quality tiers checked on ${formatDate(tiersCheckedOn)}.` : "."),
     },
   ];
 

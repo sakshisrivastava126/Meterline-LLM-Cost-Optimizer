@@ -13,3 +13,14 @@ export function formatUsd(amount: number): string {
   const rounded = Math.round(amount * 100) / 100;
   return usd.format(rounded === 0 ? 0 : rounded);
 }
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * "2026-12-16" (or a timestamp starting with that UTC date) → "16 Dec 2026", without the
+ * browser's locale, so server and browser render the same text.
+ */
+export function formatIsoDate(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return y && m && d && m <= 12 ? `${d} ${MONTHS[m - 1]} ${y}` : iso;
+}

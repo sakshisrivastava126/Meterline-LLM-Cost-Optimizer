@@ -1,9 +1,8 @@
 import type { Ref } from "react";
 import { formatUsd } from "@/engine/format";
-import type { Report } from "@/engine/types";
+import type { Report, TaskType, WorkloadLine } from "@/engine/types";
 import { pickCta } from "@/results/cta";
 import { buildLeverChart } from "@/results/leverChart";
-import type { FormLine } from "@/workload/formValues";
 import { TASK_OPTIONS } from "@/components/calculator/labels";
 import { Assumptions } from "./Assumptions";
 import { CtaBlock } from "./CtaBlock";
@@ -12,20 +11,32 @@ import { LineCard } from "./LineCard";
 
 const pct = (share: number) => `${Math.round(share * 100)}%`;
 
-type Props = {
-  report: Report;
-  /** The form lines this report was calculated from (same order as report.lines), for labels. */
-  lines: readonly FormLine[];
+/** Calculator-only parts: the stale notice, focus target and the CTAs (which can save the report). */
+type Live = {
   /** true if the form changed since this report was calculated. */
   stale: boolean;
   headingRef: Ref<HTMLHeadingElement>;
+  /** The validated lines the report was calculated from; what "Save" sends to the server. */
+  workload: readonly WorkloadLine[];
+  /** Changes with every calculation, so a previous save's link isn't shown for new numbers. */
+  saveKey: string;
+};
+
+type Props = {
+  report: Report;
+  /** The lines this report was calculated from (same order as report.lines), for task labels. */
+  lines: readonly { taskType: TaskType }[];
+  /** Omitted on a saved report page: read-only, written about "this workload", no CTAs. */
+  live?: Live;
+  /** A saved report's own pricing date (defaults to the current pricing data's). */
+  pricingCheckedOn?: string;
 };
 
 /**
  * The full results page. Every headline number is self-serve (changes the user can make alone);
  * Meterline's committed discount is always shown separately and never added to the headline.
  */
-export function ResultsView({ report, lines, stale, headingRef }: Props) {
+export function ResultsView({ report, lines, live, pricingCheckedOn }: Props) {
   const { totals, flags, assumptions } = report;
   const selfServeOptimised = totals.currentMonthly - totals.selfServeMonthlySavings;
   const cta = pickCta(report);
@@ -36,14 +47,14 @@ export function ResultsView({ report, lines, stale, headingRef }: Props) {
       <div>
         <h2
           id="results-heading"
-          ref={headingRef}
+          ref={live?.headingRef}
           tabIndex={-1}
           className="text-sm font-semibold tracking-wide text-emerald-700 uppercase focus:outline-none dark:text-emerald-400"
         >
-          Your results
+          {live ? "Your results" : "Results"}
         </h2>
 
-        {stale && (
+        {live?.stale && (
           <p className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
             You&apos;ve changed the inputs since this was calculated. Calculate again to update it.
           </p>
@@ -51,7 +62,7 @@ export function ResultsView({ report, lines, stale, headingRef }: Props) {
 
         {flags.alreadyEfficient ? (
           <p className="mt-3 text-2xl leading-snug font-semibold text-zinc-900 sm:text-3xl dark:text-zinc-50">
-            Your setup is already efficient.{" "}
+            {live ? "Your" : "This"} setup is already efficient.{" "}
             <span className="font-normal text-zinc-700 dark:text-zinc-300">
               The changes we checked would save less than{" "}
               {formatUsd(assumptions.minMeaningfulSavingsUsd)} a month, so we won&apos;t pretend
@@ -60,7 +71,7 @@ export function ResultsView({ report, lines, stale, headingRef }: Props) {
           </p>
         ) : (
           <p className="mt-3 text-2xl leading-snug font-semibold text-zinc-900 sm:text-3xl dark:text-zinc-50">
-            You could save{" "}
+            {live ? "You" : "This workload"} could save{" "}
             <span className="text-emerald-700 tabular-nums dark:text-emerald-400">
               {formatUsd(totals.selfServeMonthlySavings)}
             </span>{" "}
@@ -70,7 +81,9 @@ export function ResultsView({ report, lines, stale, headingRef }: Props) {
         )}
         {!flags.alreadyEfficient && (
           <p className="mt-1 text-zinc-700 dark:text-zinc-300">
-            With changes you can make yourself, at list prices.
+            {live
+              ? "With changes you can make yourself, at list prices."
+              : "With changes the team can make itself, at list prices."}
           </p>
         )}
       </div>
@@ -100,7 +113,9 @@ export function ResultsView({ report, lines, stale, headingRef }: Props) {
         </p>
       )}
 
-      {cta.prominent && <CtaBlock cta={cta} report={report} />}
+      {live && cta.prominent && (
+        <CtaBlock key={live.saveKey} cta={cta} report={report} workload={live.workload} />
+      )}
 
       <LeverChart data={chart} />
 
@@ -118,9 +133,15 @@ export function ResultsView({ report, lines, stale, headingRef }: Props) {
         </ol>
       </div>
 
-      <Assumptions assumptions={assumptions} />
+      <Assumptions
+        assumptions={assumptions}
+        pricingCheckedOn={pricingCheckedOn}
+        tiersCheckedOn={live ? undefined : null}
+      />
 
-      {!cta.prominent && <CtaBlock cta={cta} report={report} />}
+      {live && !cta.prominent && (
+        <CtaBlock key={live.saveKey} cta={cta} report={report} workload={live.workload} />
+      )}
     </section>
   );
 }
