@@ -19,12 +19,15 @@ import {
 } from "@/workload/formValues";
 import { workloadStore } from "@/workload/store";
 import { IntakeBox } from "./IntakeBox";
-import { Results } from "./Results";
+import { ResultsView } from "@/components/results/ResultsView";
 import { WorkloadLineFields, fieldId } from "./WorkloadLineFields";
 
 type Calculated = {
   report: Report;
-  /** The form lines it was calculated from, as JSON. */ inputs: string;
+  /** The form lines it was calculated from. */
+  lines: FormLine[];
+  /** The same lines as JSON, to tell whether the form has changed since. */
+  inputs: string;
 };
 
 const buttonBase =
@@ -46,11 +49,18 @@ export function Calculator() {
 
   const lines = useStore(workloadStore, (s) => s.lines);
   // Actions never change, so read them once instead of subscribing.
-  const { addLine, removeLine, updateLine, setLines, reset } = workloadStore.getState();
+  const { addLine, removeLine, updateLine, setLines, setLastCalculated, reset } =
+    workloadStore.getState();
 
   /** Show field errors only after the first Calculate, then keep them live as the user fixes them. */
   const [showErrors, setShowErrors] = useState(false);
-  const [calculated, setCalculated] = useState<Calculated | null>(null);
+  // After a reload, results come back by recalculating the saved inputs (never a saved report),
+  // and only if those inputs are still valid.
+  const [calculated, setCalculated] = useState<Calculated | null>(() =>
+    recalculate(workloadStore.getState().lastCalculated),
+  );
+  /** Focus the results only after the user calculates, not when they're restored on load. */
+  const focusResults = useRef(false);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   /**
    * What the AI intake guessed, per line id. Not saved: after a reload the values stay but the
@@ -71,7 +81,10 @@ export function Calculator() {
   // Move focus to the results after each calculation, for keyboard and screen-reader users (and it
   // scrolls them into view on mobile).
   useEffect(() => {
-    if (calculated) resultsHeading.current?.focus();
+    if (calculated && focusResults.current) {
+      focusResults.current = false;
+      resultsHeading.current?.focus();
+    }
   }, [calculated]);
 
   // After an extraction, move focus to the review banner so it's read out first.
@@ -90,7 +103,9 @@ export function Calculator() {
       ),
     );
     setShowErrors(false);
+    // New, unchecked values: old results no longer apply, and none are restored after a reload.
     setCalculated(null);
+    setLastCalculated(null);
     setReviewing(true);
   }
 
@@ -128,9 +143,13 @@ export function Calculator() {
     }
     setShowErrors(false);
     setReviewing(false);
+    const snapshot = [...formLines];
+    setLastCalculated(snapshot);
+    focusResults.current = true;
     setCalculated({
       report: calculateReport(result.lines, defaultContext),
-      inputs: JSON.stringify(formLines),
+      lines: snapshot,
+      inputs: JSON.stringify(snapshot),
     });
   }
 
@@ -234,8 +253,25 @@ export function Calculator() {
       </form>
 
       {calculated && (
-        <Results report={calculated.report} stale={stale} headingRef={resultsHeading} />
+        <ResultsView
+          report={calculated.report}
+          lines={calculated.lines}
+          stale={stale}
+          headingRef={resultsHeading}
+        />
       )}
     </div>
   );
+}
+
+/** Report for saved inputs, or null if there are none or they no longer validate. */
+function recalculate(formLines: FormLine[] | null): Calculated | null {
+  if (!formLines) return null;
+  const result = toWorkloadLines(formLines, MODELS);
+  if (!result.ok) return null;
+  return {
+    report: calculateReport(result.lines, defaultContext),
+    lines: formLines,
+    inputs: JSON.stringify(formLines),
+  };
 }

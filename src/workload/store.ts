@@ -23,7 +23,13 @@ export type WorkloadState = {
   updateLine: (id: string, patch: Partial<Omit<FormLine, "id">>) => void;
   /** Replaces every line, e.g. with the example workload. */
   setLines: (lines: FormLine[]) => void;
-  /** Back to one default line, and the saved copy is deleted. */
+  /**
+   * The lines the results were last calculated from, or null. Saved, so results can be
+   * recalculated after a reload; the report itself is never saved.
+   */
+  lastCalculated: FormLine[] | null;
+  setLastCalculated: (lines: FormLine[] | null) => void;
+  /** Back to one default line, no results, and the saved copy is deleted. */
   reset: () => void;
 };
 
@@ -48,8 +54,10 @@ export function createWorkloadStore(
         updateLine: (id, patch) =>
           set((s) => ({ lines: s.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) })),
         setLines: (lines) => set({ lines }),
+        lastCalculated: null,
+        setLastCalculated: (lastCalculated) => set({ lastCalculated }),
         reset: () => {
-          set({ lines: [defaultLine()] });
+          set({ lines: [defaultLine()], lastCalculated: null });
           // set() just saved the defaults; remove them so storage is really empty.
           api.persist.clearStorage();
         },
@@ -58,7 +66,7 @@ export function createWorkloadStore(
         name: STORAGE_KEY,
         version: STORAGE_VERSION,
         storage: safeStorage(getStorage, catalog),
-        partialize: (s) => ({ lines: s.lines }),
+        partialize: (s) => ({ lines: s.lines, lastCalculated: s.lastCalculated }),
       },
     ),
   );

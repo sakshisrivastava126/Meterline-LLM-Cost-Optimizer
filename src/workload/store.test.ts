@@ -75,6 +75,36 @@ describe("workload store persistence", () => {
     expect(storage.data.has(STORAGE_KEY)).toBe(false);
   });
 
+  it("saves the last calculated inputs (not a report) and restores them after a reload", () => {
+    const storage = memoryStorage();
+    const first = createWorkloadStore(() => storage, MODELS);
+    const calculated = [{ ...defaultLine("calc-1"), requestsPerMonth: "5,000" }];
+    first.getState().setLastCalculated(calculated);
+    const saved = JSON.parse(storage.data.get(STORAGE_KEY) ?? "{}");
+    expect(saved.state.lastCalculated).toEqual(calculated);
+    expect(JSON.stringify(saved)).not.toContain("totals"); // no report stored
+    expect(createWorkloadStore(() => storage, MODELS).getState().lastCalculated).toEqual(
+      calculated,
+    );
+  });
+
+  it("loads data saved before results were restorable (no lastCalculated field)", () => {
+    const line = defaultLine("old-format");
+    const storage = memoryStorage({ [STORAGE_KEY]: saved([line]) });
+    const state = createWorkloadStore(() => storage, MODELS).getState();
+    expect(state.lines).toEqual([line]);
+    expect(state.lastCalculated).toBeNull();
+  });
+
+  it("reset() also forgets the last calculated inputs", () => {
+    const storage = memoryStorage();
+    const store = createWorkloadStore(() => storage, MODELS);
+    store.getState().setLastCalculated([defaultLine("c")]);
+    store.getState().reset();
+    expect(store.getState().lastCalculated).toBeNull();
+    expect(createWorkloadStore(() => storage, MODELS).getState().lastCalculated).toBeNull();
+  });
+
   it("keeps between 1 and 10 lines", () => {
     const store = createWorkloadStore(() => memoryStorage(), MODELS);
     const only = store.getState().lines[0]?.id ?? "";

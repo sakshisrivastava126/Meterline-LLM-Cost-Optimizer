@@ -18,8 +18,11 @@ import type { FormLine } from "./formValues";
 export const STORAGE_KEY = "llmco-workload-v1";
 export const STORAGE_VERSION = 1;
 
-/** What is saved: only the form lines (not results, errors or UI state). */
-export type PersistedForm = { lines: FormLine[] };
+/**
+ * What is saved: the form lines, and the lines last calculated (so results can be recalculated
+ * after a reload). Never the report itself, nor errors or UI state.
+ */
+export type PersistedForm = { lines: FormLine[]; lastCalculated: FormLine[] | null };
 
 /** The subset of the Web Storage API we use; tests pass a fake. */
 export type KeyValueStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -40,6 +43,13 @@ const formLineSchema = z.object({
 const storedSchema = z.object({
   state: z.object({
     lines: z.array(formLineSchema).min(MIN_WORKLOAD_LINES).max(MAX_WORKLOAD_LINES),
+    // Optional: data saved before results were restorable has no such field.
+    lastCalculated: z
+      .array(formLineSchema)
+      .min(MIN_WORKLOAD_LINES)
+      .max(MAX_WORKLOAD_LINES)
+      .nullable()
+      .optional(),
   }),
   version: z.number().optional(),
 });
@@ -74,7 +84,11 @@ export function safeStorage(
             ? line
             : { ...line, provider: fallback.provider, modelId: fallback.modelId },
         );
-        return { state: { lines }, version: parsed.data.version };
+        // lastCalculated isn't repaired: if it no longer validates, results simply aren't restored.
+        return {
+          state: { lines, lastCalculated: parsed.data.state.lastCalculated ?? null },
+          version: parsed.data.version,
+        };
       } catch {
         return null;
       }
