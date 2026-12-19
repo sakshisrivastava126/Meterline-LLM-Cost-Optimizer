@@ -4,7 +4,8 @@ import type { Report } from "@/engine/types";
 /**
  * Which call to action a report gets. The kind is what the next task (saving reports, email
  * capture) will wire up; for now every kind opens a "Coming soon" panel.
- * - talk: big savings: Meterline's committed pricing is worth a conversation.
+ * - talk: big savings: Meterline's gateway can deliver them without the migration work, plus
+ *   committed pricing on top. Framed around the full self-serve figure, not just the discount.
  * - price_alerts: already efficient: no invented savings, offer to tell them when prices drop.
  * - save: everything else.
  */
@@ -24,9 +25,9 @@ export function pickCta(report: Report): Cta {
   if (flags.highSavings) {
     return {
       kind: "talk",
-      heading: `Talk to Meterline about capturing ${formatUsd(totals.committedMonthlySavings)}/month more`,
-      body: `You can save ${formatUsd(totals.selfServeMonthlySavings)} a month on your own. Meterline's committed pricing takes a further ${formatUsd(totals.committedMonthlySavings)} a month off what's left.`,
-      button: "Talk to Meterline",
+      heading: "Capture these savings without the migration work",
+      body: `Meterline's gateway routes each request to the cheapest model that meets your quality bar — so you get the ${formatUsd(totals.selfServeMonthlySavings)}/month above without rewriting your integration — plus about ${formatUsd(totals.committedMonthlySavings)}/month more from committed pricing (assumed ${Math.round(report.assumptions.committedDiscount * 100)}% off list).`,
+      button: "Book a call with Meterline",
       prominent: true,
     };
   }

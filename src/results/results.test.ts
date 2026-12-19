@@ -139,12 +139,18 @@ describe("formatShare", () => {
 describe("pickCta", () => {
   const savings = { downgrade: 2000, routing: 0, caching: 0, batch: 0, committed: 300 };
 
-  it("offers a Meterline conversation, prominently, when savings are high", () => {
+  it("frames Meterline around the gateway and the full savings, prominently, when savings are high", () => {
     const cta = pickCta(
       report([lineWith(savings)], { alreadyEfficient: false, highSavings: true }),
     );
     expect(cta).toMatchObject({ kind: "talk", prominent: true });
-    expect(cta.heading).toBe("Talk to Meterline about capturing $300.00/month more");
+    expect(cta).toMatchObject({
+      heading: "Capture these savings without the migration work",
+      button: "Book a call with Meterline",
+    });
+    expect(cta.body).toBe(
+      "Meterline's gateway routes each request to the cheapest model that meets your quality bar — so you get the $2,000.00/month above without rewriting your integration — plus about $300.00/month more from committed pricing (assumed 20% off list).",
+    );
   });
 
   it("offers price-drop alerts, not savings, when the setup is already efficient", () => {
