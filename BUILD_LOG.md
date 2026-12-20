@@ -136,3 +136,38 @@
 - Test Lighthouse on phones and address any issues below required standards.
 - Document customer contacts and then create GTM.md, UNIT_ECONOMICS.md, METRICS.md, LANDING_COPY.md, ARCHITECTURE.md, TESTS.md and RETRO.md.
 - Take screenshots and produce a demonstration video for the README.
+
+## Day 5 — 2026-12-20
+
+**Hours worked:** 3
+
+**Shipped today:**
+
+- Email including (optional) firm, position and price band – requested only after user views their analysis.
+- Leads also stored in a Supabase ‘leads’ table (with Row Level Security) – contacts never displayed on any reports.
+- Email re-sent with a link to the saved report. Three variations of text are used for ‘save report’, ‘call Meterline’ and ‘price drop alert’.
+- Even if emails cannot be sent, leads and reports are saved and the link is displayed.
+- Anti-spam – a concealed ‘trap’ field and restriction to 5 entries per IP address per hour.
+- Reports described without using ‘you’ (or similar) when referring to another person’s information.
+- End-to-end testing confirmed that leads were successfully stored (correctly) and the public key was restricted. No contacts were displayed on /r/.
+- 147 tests successful.
+- Customers: Sent queries to two AI developers (who develop for start-ups) – both responded (and are responding).
+
+**Learned:**
+
+- Separate personal information (such as email addresses) from public information to ensure that no-one can discover who generated a report via a link.
+- Save leads prior to emailing. Should emails not go through then users still receive their link and nothing is lost.
+- A concealed trap is a low-cost method to prevent basic automated programmes from submitting information – avoiding the need for a CAPTCHA.
+
+**Stuck on:**
+
+- For around one hour the app could not locate the ‘leads’ table. I thought perhaps I was working on the incorrect project and that my local cache may have been out of date. However, when I made a database query to check for tables in ‘information_schema.tables’ – zero rows were returned. In fact the SQL had never executed. Once I re-ran the migration the problem was resolved.
+- I had configured Resend but neglected to enter its key into .env.local. As a result the initial test used the "here's your link" alternative (and did not send any email).
+
+**Tomorrow:**
+
+- Add all environment variables to Vercel and re-deploy. Then test receiving, storing and emailing using the live URL.
+- Run Lighthouse (for mobile) and correct any issues below required standard.
+- Produce screenshots and a video to support the README.
+- Document customer interactions. Also produce GTM.md, UNIT_ECONOMICS.md, METRICS.md, LANDING_COPY.md, ARCHITECTURE.md, TESTS.md and RETRO.md.
+- Do final checks and deliver by evening.
