@@ -22,3 +22,6 @@ revoke all on table public.leads from anon, authenticated;
 -- The server's secret key acts as service_role; this project doesn't grant table privileges by
 -- default (see 001_reports.sql), so grant exactly what the app uses.
 grant select, insert on table public.leads to service_role;
+
+-- Ask the Data API (PostgREST) to reload its schema cache so the new table is reachable right away.
+notify pgrst, 'reload schema';
