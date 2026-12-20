@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { calculateReport } from "@/engine/engine";
 import { workloadLineSchemaFor, MAX_WORKLOAD_LINES, MIN_WORKLOAD_LINES } from "@/engine/schema";
 import type { EngineContext, WorkloadLine } from "@/engine/types";
 import { clientIp } from "@/intake/handle";
 import type { RateLimiter } from "@/intake/limits";
+import { reportUrl, saveReport } from "./save";
 import type { ReportStore } from "./store";
 
 export type SaveFailureReason = "disabled" | "invalid_input" | "rate_limited" | "store_error";
@@ -63,8 +63,7 @@ export async function handleSaveReport(request: Request, deps: SaveReportDeps): 
       })
       .safeParse(JSON.parse(raw));
     if (!body.success) return fail("invalid_input");
-    // Client ids are free text; replace them so nothing the visitor typed is stored or published.
-    lines = body.data.lines.map((line, i) => ({ ...line, id: `line-${i + 1}` }));
+    lines = body.data.lines;
   } catch {
     return fail("invalid_input");
   }
@@ -76,24 +75,13 @@ export async function handleSaveReport(request: Request, deps: SaveReportDeps): 
     return fail("disabled");
   }
 
-  const report = calculateReport(lines, deps.ctx);
-
-  // 72-bit ids make a clash practically impossible; one retry covers it anyway.
   try {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const id = deps.newId();
-      const result = await deps.store.insert({
-        id,
-        lines,
-        report,
-        engineVersion: deps.engineVersion,
-        pricingCheckedOn: deps.pricingCheckedOn,
-        promptVersion: null,
+    const saved = await saveReport(lines, { ...deps, store: deps.store });
+    if (saved) {
+      const url = reportUrl(saved.id, deps.siteUrl, request.url);
+      return Response.json({ ok: true, id: saved.id, url } satisfies SaveResponse, {
+        status: 201,
       });
-      if (result === "ok") {
-        const url = new URL(`/r/${id}`, deps.siteUrl ?? request.url).toString();
-        return Response.json({ ok: true, id, url } satisfies SaveResponse, { status: 201 });
-      }
     }
     deps.log("reports: id collision twice in a row");
   } catch (error) {

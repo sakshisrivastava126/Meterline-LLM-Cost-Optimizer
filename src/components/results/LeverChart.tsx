@@ -7,7 +7,7 @@ export function chartSummary(data: LeverChartData): string {
   const zero = data.bars.filter((b) => b.savings === 0).map((b) => b.label);
   const parts =
     saving.length > 0
-      ? `Savings you can make yourself: ${formatUsd(data.selfServeTotal)} a month. ${saving
+      ? `Self-serve savings: ${formatUsd(data.selfServeTotal)} a month. ${saving
           .map((b) => `${b.label} ${formatUsd(b.savings)} (${pct(b.share)})`)
           .join(", ")}.`
       : "None of the four changes saves money on this workload.";
@@ -31,7 +31,7 @@ export function LeverChart({ data }: { data: LeverChartData }) {
         Where the savings come from
       </figcaption>
       <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-        Monthly savings from each change you can make yourself, and its share of the total.
+        Monthly savings from each self-serve change, and its share of the total.
       </p>
 
       <div role="img" aria-label={chartSummary(data)} className="mt-5 flex flex-col gap-4">
@@ -95,7 +95,7 @@ export function LeverChart({ data }: { data: LeverChartData }) {
               </span>
             </div>
             <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-              {pct(data.committed.discount)} off list price on what&apos;s left after your own
+              {pct(data.committed.discount)} off list price on what&apos;s left after self-serve
               changes. Not included in the total above.
             </p>
           </div>

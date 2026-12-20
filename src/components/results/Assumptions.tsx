@@ -35,7 +35,7 @@ export function Assumptions({
   const items: { term: string; detail: string }[] = [
     {
       term: "Meterline committed pricing",
-      detail: `A flat ${pct(a.committedDiscount)} off list price, applied last, to what's left after your own changes. Shown separately and never counted in your savings headline.`,
+      detail: `A flat ${pct(a.committedDiscount)} off list price, applied last, to what's left after self-serve changes. Shown separately and never counted in the savings headline.`,
     },
     {
       term: "Routing easy requests",
@@ -61,7 +61,7 @@ export function Assumptions({
     },
     {
       term: "When we call it efficient",
-      detail: `"Already efficient" means under ${formatUsd(a.minMeaningfulSavingsUsd)} a month of savings you can make yourself; "high savings" means over ${formatUsd(a.highSavingsUsd)} a month. Meterline pricing doesn't count toward either.`,
+      detail: `"Already efficient" means under ${formatUsd(a.minMeaningfulSavingsUsd)} a month of self-serve savings; "high savings" means over ${formatUsd(a.highSavingsUsd)} a month. Meterline pricing doesn't count toward either.`,
     },
     {
       term: "Data checked",

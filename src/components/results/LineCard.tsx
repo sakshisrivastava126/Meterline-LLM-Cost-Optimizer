@@ -78,10 +78,10 @@ export function LineCard({ line, index, taskLabel }: Props) {
       <p className="mt-4 text-sm font-medium text-zinc-900 dark:text-zinc-100">
         {saved >= 0.005 ? (
           <>
-            Saves <span className="tabular-nums">{formatUsd(saved)}</span> a month on your own
+            Saves <span className="tabular-nums">{formatUsd(saved)}</span> a month without Meterline
           </>
         ) : (
-          "No savings from changes you can make yourself"
+          "No savings from self-serve changes"
         )}
         {committed >= 0.005 && (
           <span className="font-normal text-zinc-600 dark:text-zinc-400">
@@ -113,7 +113,7 @@ export function LineCard({ line, index, taskLabel }: Props) {
       {line.options.length > 0 && (
         <>
           <h5 className="mt-5 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            Cheapest models that meet your quality bar
+            Cheapest models that meet the quality bar
           </h5>
           {/* Scrolls inside the card on narrow screens, never the page. Focusable so keyboard
               users can scroll it too. */}

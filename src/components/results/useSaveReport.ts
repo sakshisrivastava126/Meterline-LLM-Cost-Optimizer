@@ -7,7 +7,7 @@ import type { SaveFailureReason, SaveResponse } from "@/reports/handle";
 export type SaveState =
   | { status: "idle" }
   | { status: "saving" }
-  | { status: "saved"; url: string }
+  | { status: "saved"; id: string; url: string }
   | { status: "error"; message: string };
 
 const MESSAGES: Record<SaveFailureReason | "network", string> = {
@@ -38,7 +38,7 @@ export function useSaveReport(workload: readonly WorkloadLine[]) {
       const data = (await response.json()) as SaveResponse;
       setState(
         data.ok
-          ? { status: "saved", url: data.url }
+          ? { status: "saved", id: data.id, url: data.url }
           : { status: "error", message: MESSAGES[data.reason] ?? MESSAGES.store_error },
       );
     } catch {
