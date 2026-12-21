@@ -57,6 +57,6 @@ The main lesson: the JSON schema I give the model and the schema I validate with
 
 - **Discipline — 8/10.** I committed and logged every day and kept going through setbacks, but several days ran late and I pulled the customer work in too close to the deadline.
 - **Code quality — 7/10.** The code is typed, tested (147 tests) and checked by CI on every push, but much of it was written by an AI coding agent under my direction and review, so my own hands-on depth is still growing.
-- **Design sense — 7/10.** The results page is clear and honest (big numbers, an "already efficient" message, accessible chart), but I relied on the agent's defaults and didn't get to a Lighthouse pass.
+- **Design sense — 7/10.** The results page is clear and honest (big numbers, an "already efficient" message, accessible chart), but I relied on the agent's defaults for much of the styling. Mobile Lighthouse scored 99/100/100.
 - **Problem-solving — 8/10.** I debugged real issues methodically: the Gemini schema rejection via dev-only logging, and the Supabase table that "didn't exist" via an information_schema query.
 - **Product thinking — 8/10.** I kept the numbers honest (self-serve vs Meterline savings, independent-evidence tiers, server-side recompute) and changed the product based on customer feedback, but I only completed two of the three conversations.
