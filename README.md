@@ -4,6 +4,8 @@ LLM Cost Optimizer is a free web app that shows engineering teams what their LLM
 
 - **Live app:** https://meterline-llm-cost-optimizer-three.vercel.app
 
+**Demo video:** https://drive.google.com/file/d/1KbUVXuWomn6GsF_s0vdGERK27UVT_x6g/view?usp=sharing
+
 ## Screenshots
 
 Results for the built-in example workload (1280px wide):
