@@ -26,7 +26,7 @@ Conversations with people who build products on LLM APIs. Quotes are as close to
 - Confirmed the independent-evidence rule in MODEL_TIERS.md (vendor-published scores alone can't make a model "strong").
 - Reinforced that caching is worth showing as its own lever in the results.
 
-## Conversation 2 — Phone call, 18 Dec 2026
+## Conversation 2 — Phone call, 20 Dec 2026
 
 **Name:** Rahul Raj
 **Role:** Senior software developer; his product includes a customer-facing chatbot
@@ -51,4 +51,4 @@ Conversations with people who build products on LLM APIs. Quotes are as close to
 
 ## Conversation 3 — not completed
 
-Over the week I contacted about 30 people who pay for LLM APIs (LinkedIn, WhatsApp, alumni groups). Two conversations were completed (above). Two other people agreed and received written questions on 19 Dec but hadn't replied before the deadline, and one booked a call for 28 Dec, after the deadline. I chose to submit two real conversations rather than invent a third.
+Over the week I contacted about 20 people who pay for LLM APIs (LinkedIn, WhatsApp, alumni groups). Two conversations were completed (above). Two other people agreed and received written questions on 19 Dec but hadn't replied before the deadline, and one booked a call for 28 Dec, after the deadline. I chose to submit two real conversations rather than invent a third.

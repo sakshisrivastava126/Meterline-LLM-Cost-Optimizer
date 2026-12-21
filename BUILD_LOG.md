@@ -174,7 +174,7 @@
 
 ## Day 6 — 2026-12-21
 
-**Hours worked:** X
+**Hours worked:** 5
 
 **Shipped today:**
 
@@ -192,7 +192,7 @@
 **Stuck on:**
 
 - Securing sufficient customer discussions – around 20 people were approached and 2 had discussions. Two did not respond in time and one made an appointment after the cut-off date.
-- As discussed above, more time was taken than expected to complete both the documentation and checks – and therefore I did not perform a Lighthouse analysis or make a video to demonstrate prior to submitting.
+- As discussed above, more time was taken than expected to complete both the documentation and checks.
 
 **Tomorrow:**
 
