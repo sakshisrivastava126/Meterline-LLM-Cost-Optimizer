@@ -2,6 +2,7 @@ import { formatUsd } from "@/engine/format";
 import { PROVIDER_LABELS } from "@/engine/labels";
 import type { LineReport, QualityTier } from "@/engine/types";
 import { LEVER_LABELS, SELF_SERVE_LEVERS } from "@/results/leverChart";
+import { TEST_BEFORE_SWITCHING } from "@/results/notes";
 
 const TIER_LABELS: Record<QualityTier, string> = {
   frontier: "Frontier",
@@ -178,6 +179,13 @@ export function LineCard({ line, index, taskLabel }: Props) {
           </p>
         </>
       )}
+
+      <p className="mt-4 text-sm text-zinc-700 dark:text-zinc-300">
+        <strong className="font-medium text-zinc-900 dark:text-zinc-100">
+          Test before switching:
+        </strong>{" "}
+        {TEST_BEFORE_SWITCHING}
+      </p>
     </li>
   );
 }

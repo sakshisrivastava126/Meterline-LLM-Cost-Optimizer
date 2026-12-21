@@ -3,6 +3,7 @@ import { formatUsd } from "@/engine/format";
 import type { Report, TaskType, WorkloadLine } from "@/engine/types";
 import { pickCta } from "@/results/cta";
 import { buildLeverChart } from "@/results/leverChart";
+import { TEST_BEFORE_SWITCHING } from "@/results/notes";
 import { TASK_OPTIONS } from "@/components/calculator/labels";
 import { Assumptions } from "./Assumptions";
 import { CtaBlock } from "./CtaBlock";
@@ -86,6 +87,7 @@ export function ResultsView({ report, lines, live, pricingCheckedOn }: Props) {
               : "With changes the team can make itself, at list prices."}
           </p>
         )}
+        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{TEST_BEFORE_SWITCHING}</p>
       </div>
 
       <dl

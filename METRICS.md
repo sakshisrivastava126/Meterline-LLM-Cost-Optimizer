@@ -31,4 +31,4 @@ These thresholds are assumptions to check against real data, not measured number
 - **Report → save/share under ~5%:** people don't trust the result. Fix trust first: clearer sources and trade-offs.
 - **Call requests under ~2% of qualified reports:** a calculator, not a lead source. Test a different offer, such as "we'll set up routing for you".
 
-TODO(Sakshi): adjust these thresholds after the first week of real traffic.
+_Assumption — not yet validated with customers: the thresholds are starting points to revisit after the first week of real traffic._

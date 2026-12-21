@@ -24,7 +24,7 @@ Describe your workloads. We price them across 16 models from 6 providers and sho
 
 ### Is my data stored?
 
-Only if you choose to save. The form is kept in your own browser so it survives a reload. When you save or share a report, we store the workload numbers (models, volumes, token counts) and the calculated savings, under a random link that anyone with the link can open. If you enter your email, it's stored with your optional company, role and spend band in a separate table and is never shown on the public report. If you use the plain-English box, your text is sent to Google's Gemini API on its free tier, which may use it to improve Google's models, so don't paste confidential details. TODO(Sakshi): add how someone can ask for their email or report to be deleted.
+Only if you choose to save. The form is kept in your own browser so it survives a reload. When you save or share a report, we store the workload numbers (models, volumes, token counts) and the calculated savings, under a random link that anyone with the link can open. If you enter your email, it's stored with your optional company, role and spend band in a separate table and is never shown on the public report. If you use the plain-English box, your text is sent to Google's Gemini API on its free tier, which may use it to improve Google's models, so don't paste confidential details. Contact the author via the GitHub repo to request deletion.
 
 ### How accurate is this?
 

@@ -113,6 +113,6 @@ Headline numbers, the "already efficient" (< $50/month) flag and the "high savin
 - **Benchmarks are not evals.** Quality tiers come from public benchmarks and leaderboards. They say nothing about a specific team's prompts, so the results say to test before switching.
 - **Engine simplifications.** Gemini 4's cache-write charge from 2027-01-12 isn't modelled yet. Some cache minimums and TTLs are conservative guesses marked `TODO(verify)` in `src/engine/assumptions.ts`.
 - **Prices go stale.** Prices are as checked on the dates in PRICING_SOURCES.md, and saved reports say so.
-- **LinkedIn share link.** TODO(Sakshi): confirm the `https://www.linkedin.com/sharing/share-offsite/?url=` link works by testing it manually. No official LinkedIn page documents it (only the JavaScript Share plugin). If it works, replace this item with: "LinkedIn share URL is the widely used share-offsite endpoint; verified manually." The X link follows docs.x.com.
-- **Production configuration.** TODO(Sakshi): confirm all environment variables are set in Vercel and that intake, save and lead capture work on the live URL.
-- **Lighthouse.** TODO(Sakshi): add mobile Lighthouse scores (Performance, Accessibility, Best Practices) for the live URL.
+- **Sharing is X only.** Reports can be shared with a copyable link and an X post link (built from docs.x.com). There is no LinkedIn button: LinkedIn's official docs only document its JavaScript Share plugin, and a plain share link wasn't verified before submission.
+- **Production checks.** Intake, saving and lead capture were checked end to end locally against the real Supabase, Gemini and Resend services. An end-to-end run on the live Vercel URL with production environment variables was not repeated before submission.
+- **Lighthouse.** Not measured before submission. The page is a mostly static App Router page with no client-side analytics or third-party scripts, but no scores are claimed.

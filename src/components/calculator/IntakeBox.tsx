@@ -136,9 +136,14 @@ export function IntakeBox({ onExtracted, onFailed }: Props) {
         onChange={(e) => setText(e.target.value)}
         maxLength={MAX_CHARS}
         rows={4}
-        aria-describedby="intake-help intake-count"
+        aria-describedby="intake-help intake-privacy intake-count"
         className="mt-3 block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
       />
+      {/* Matches the FAQ in LANDING_COPY.md: intake uses the Gemini API free tier. */}
+      <p id="intake-privacy" className="mt-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+        Your description is sent to Google Gemini (free tier), which may use it to improve its
+        models. Don&rsquo;t include confidential details.
+      </p>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <p id="intake-count" className="text-sm text-zinc-600 tabular-nums dark:text-zinc-400">
           {text.length.toLocaleString("en-US")} / {MAX_CHARS.toLocaleString("en-US")} characters

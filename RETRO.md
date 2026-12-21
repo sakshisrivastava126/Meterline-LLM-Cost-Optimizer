@@ -34,8 +34,6 @@ The prompt went through three versions, and the input that broke it was the brie
 
 The main lesson: the JSON schema I give the model and the schema I validate with don't have to be the same. The model gets the simplest schema that steers it; my code enforces the strict one. The full prompt, schema and history are in [PROMPTS.md](PROMPTS.md).
 
-TODO(Sakshi): if you tested more real descriptions, add one more input → output → fix example here and in PROMPTS.md.
-
 ## 4. How I used AI coding tools
 
 **Which tools, for what.**
@@ -57,8 +55,8 @@ TODO(Sakshi): if you tested more real descriptions, add one more input → outpu
 
 ## 5. Self-rating (1–10)
 
-- **Discipline:** TODO(Sakshi): score + one sentence.
-- **Code quality:** TODO(Sakshi): score + one sentence.
-- **Design sense:** TODO(Sakshi): score + one sentence.
-- **Problem-solving:** TODO(Sakshi): score + one sentence.
-- **Product thinking:** TODO(Sakshi): score + one sentence.
+- **Discipline — 8/10.** I committed and logged every day and kept going through setbacks, but several days ran late and I pulled the customer work in too close to the deadline.
+- **Code quality — 7/10.** The code is typed, tested (147 tests) and checked by CI on every push, but much of it was written by an AI coding agent under my direction and review, so my own hands-on depth is still growing.
+- **Design sense — 7/10.** The results page is clear and honest (big numbers, an "already efficient" message, accessible chart), but I relied on the agent's defaults and didn't get to a Lighthouse pass.
+- **Problem-solving — 8/10.** I debugged real issues methodically: the Gemini schema rejection via dev-only logging, and the Supabase table that "didn't exist" via an information_schema query.
+- **Product thinking — 8/10.** I kept the numbers honest (self-serve vs Meterline savings, independent-evidence tiers, server-side recompute) and changed the product based on customer feedback, but I only completed two of the three conversations.

@@ -4,6 +4,7 @@ import { formatIsoDate, formatUsd } from "@/engine/format";
 import { PROVIDER_LABELS } from "@/engine/labels";
 import type { EngineAssumptions, Provider } from "@/engine/types";
 import { TASK_OPTIONS } from "@/components/calculator/labels";
+import { LATENCY_NOT_MODELLED } from "@/results/notes";
 
 const REPO = "https://github.com/sakshisrivastava126/Meterline-LLM-Cost-Optimizer/blob/main";
 
@@ -62,6 +63,10 @@ export function Assumptions({
     {
       term: "When we call it efficient",
       detail: `"Already efficient" means under ${formatUsd(a.minMeaningfulSavingsUsd)} a month of self-serve savings; "high savings" means over ${formatUsd(a.highSavingsUsd)} a month. Meterline pricing doesn't count toward either.`,
+    },
+    {
+      term: "Latency and rate limits",
+      detail: LATENCY_NOT_MODELLED,
     },
     {
       term: "Data checked",

@@ -171,3 +171,29 @@
 - Produce screenshots and a video to support the README.
 - Document customer interactions. Also produce GTM.md, UNIT_ECONOMICS.md, METRICS.md, LANDING_COPY.md, ARCHITECTURE.md, TESTS.md and RETRO.md.
 - Do final checks and deliver by evening.
+
+## Day 6 — 2026-12-21
+
+**Hours worked:** X
+
+**Shipped today:**
+
+- Produced and finalised ARCHITECTURE.md, TESTS.md, README.md (including 3 screen shots), LANDING COPY.md, METRICS.md, GTM.md, UNIT ECONOMICS.md and RETRO.md.
+- Also documented two customer discussions and stated why a third could not be completed.
+- Implemented improvements based on customer comments – a ‘test before switching’ comment relating to suggested products and a statement that latency and rate limiting are not modelled.
+- Inserted a statement beneath the plain English section stating that information is sent to Gemini’s free version.
+- Deleted a link to share on LinkedIn (only X shares). Added production variables to Vercel and re-deployed.
+
+**Learned:**
+
+- Even brief customer discussions can affect the product. Both mentioned latency (which my tool does not analyse) and one pointed out that companies test their own data against each other’s performance metrics.
+- Being open about areas where I do not have information produces more reliable documentation.
+
+**Stuck on:**
+
+- Securing sufficient customer discussions – around 20 people were approached and 2 had discussions. Two did not respond in time and one made an appointment after the cut-off date.
+- As discussed above, more time was taken than expected to complete both the documentation and checks – and therefore I did not perform a Lighthouse analysis or make a video to demonstrate prior to submitting.
+
+**Tomorrow:**
+
+- I will submit. Then I will perform a Lighthouse analysis of the published site, confirm that a send domain has been set-up in Resend (to allow emails to be sent to any email address) and contact those who responded after the cut-off date.

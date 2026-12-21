@@ -63,9 +63,6 @@ export function SavedLink({ url, shareText, onAccent }: LinkProps) {
         <a href={links.x} target="_blank" rel="noopener noreferrer" className={linkClass}>
           Share on X<span className="sr-only"> (opens in a new tab)</span>
         </a>
-        <a href={links.linkedin} target="_blank" rel="noopener noreferrer" className={linkClass}>
-          Share on LinkedIn<span className="sr-only"> (opens in a new tab)</span>
-        </a>
       </p>
     </div>
   );

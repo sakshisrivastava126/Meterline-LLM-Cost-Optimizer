@@ -206,14 +206,12 @@ describe("ogText", () => {
 });
 
 describe("shareLinks", () => {
-  it("builds plain X and LinkedIn intent URLs with the report URL encoded", () => {
+  it("builds a plain X intent URL with the report URL encoded", () => {
     const links = shareLinks("https://example.test/r/abcDEF123_-x", "Could save $1,200 a year");
     const x = new URL(links.x);
     expect(x.origin + x.pathname).toBe("https://x.com/intent/tweet");
     expect(x.searchParams.get("url")).toBe("https://example.test/r/abcDEF123_-x");
     expect(x.searchParams.get("text")).toBe("Could save $1,200 a year");
-    expect(new URL(links.linkedin).searchParams.get("url")).toBe(
-      "https://example.test/r/abcDEF123_-x",
-    );
+    expect(Object.keys(links)).toEqual(["x"]);
   });
 });

@@ -60,4 +60,4 @@ For this to work, all of these have to hold:
 3. Meterline's gateway really captures the savings the report promises, so calls close at around 25%.
 4. The margin holds at around 10% while providers keep cutting prices.
 
-TODO(Sakshi): sanity-check A1 (typical spend) and A7 (call rate) against what people said in the customer conversations.
+_Assumption — not yet validated with customers: A1 (typical spend) and A7 (call rate) in particular are estimates, not figures from customer conversations._

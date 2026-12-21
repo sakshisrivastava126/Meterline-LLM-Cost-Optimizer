@@ -3,11 +3,20 @@
 LLM Cost Optimizer is a free web app that shows engineering teams what their LLM API bill should be. Describe your workloads in plain English or with a form, and it prices them across 16 models from 6 providers: which cheaper models still meet your quality bar, and what prompt caching, batch pricing and routing would save. It's built for founders and engineering leads at early-stage startups whose LLM spend is growing faster than anyone has time to manage, and it doubles as a lead-generation tool for Meterline.
 
 - **Live app:** https://meterline-llm-cost-optimizer-three.vercel.app
-- **Demo video:** TODO(Sakshi): demo video link
 
 ## Screenshots
 
-TODO(Sakshi): screenshots (at least 3: the calculator with plain-English intake, the results page, a shared report with its link preview)
+Results for the built-in example workload (1280px wide):
+
+![Results for the example workload: $2,359.50 a month in self-serve savings, the Meterline call-to-action and the savings breakdown by lever](docs/screenshots/results-example.png)
+
+A small workload where the changes checked would save under $50 a month, so the app says the setup is already efficient instead of inventing savings:
+
+![Results saying the setup is already efficient, with the breakdown showing why caching and batch don't apply](docs/screenshots/results-efficient.png)
+
+The plain-English intake after Extract: the AI fills in the form, and every guessed field carries an "Estimated" badge for the user to check before calculating:
+
+![The plain-English box with the Gemini data-use note, and the filled-in workload form with Estimated badges](docs/screenshots/intake-estimated.png)
 
 ## Quick start
 
