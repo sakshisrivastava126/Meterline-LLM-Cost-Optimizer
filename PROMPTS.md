@@ -220,8 +220,6 @@ Sent to Gemini as `responseJsonSchema`, so generation is constrained to the cata
 
 ## What didn't work
 
-<!-- Add findings from testing with real descriptions: input, what the model returned, what you changed. Bump PROMPT_VERSION with each prompt change. -->
-
 - **v2's response schema was rejected as too complex** (found 2026-12-18 on the first live test).
   - Input: the brief's example sentence.
   - Got: HTTP 502 `llm_error` in about 1 second, for every request. The dev log showed Gemini's `400 INVALID_ARGUMENT`: "The specified schema produces a constraint that has too many states for serving. Typical causes of this error are … schemas with long array length limits (especially when nested), or schemas using complex value matchers (for example, integers or numbers with minimum/maximum bounds …)".
@@ -229,6 +227,6 @@ Sent to Gemini as `responseJsonSchema`, so generation is constrained to the cata
   - Fix (`intake-v3`): those bounds were removed from the JSON Schema sent to Gemini; the enums stay. Zod still enforces every bound on the answer, and the prompt still states them. With the v3 schema, the same input returned HTTP 200 in about 4.6 s with two valid lines that closely match the worked example.
   - Regression test: `src/intake/schema.test.ts` checks the sent schema has no `minimum`, `maximum`, `minItems` or `maxItems`.
 
-- Not yet tested against the live model. Things to watch:
+- Open questions, not yet checked against the live model:
   - Does a 10-line answer with `sourceQuote` fit in 1,000 output tokens? Minimal thinking still counts against that cap. If it doesn't fit, the answer arrives cut off and becomes `invalid_output`.
   - Is "200k tickets" read as monthly, as the example teaches?

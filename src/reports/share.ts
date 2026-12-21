@@ -4,8 +4,8 @@
  * X: https://x.com/intent/tweet with `text` and `url`, as documented at
  * https://docs.x.com/x-for-websites/post-button/overview (checked 2026-12-19).
  *
- * LinkedIn: TODO(verify): LinkedIn's official docs (learn.microsoft.com, Share Plugin page) only
- * document the JavaScript plugin's `data-url`; no official page found for this plain share URL.
+ * LinkedIn: TODO(Sakshi): confirm this share-offsite URL manually. LinkedIn's official docs
+ * (learn.microsoft.com, Share Plugin page) only document the JavaScript plugin's `data-url`.
  */
 export function shareLinks(url: string, text: string): { x: string; linkedin: string } {
   const x = new URL("https://x.com/intent/tweet");
