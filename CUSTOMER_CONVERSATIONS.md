@@ -49,6 +49,28 @@ Conversations with people who build products on LLM APIs. Quotes are as close to
 - Added a note to the results page's Assumptions: "Latency and rate limits aren't modelled. Check them for the recommended model before switching."
 - Added "teams about to outgrow a free tier" as an early-user segment in GTM.md. They need to know what paid usage will cost _before_ the limit hits.
 
-## Conversation 3 — not completed
+## Conversation 3 — Async via LinkedIn messages (added after the deadline)
 
-Over the week I contacted about 20 people who pay for LLM APIs (LinkedIn, WhatsApp, alumni groups). Two conversations were completed (above). Two other people agreed and received written questions on 19 Dec but hadn't replied before the deadline, and one booked a call for 28 Dec, after the deadline. I chose to submit two real conversations rather than invent a third.
+> Received on 22 Dec 2026, the day after the submission deadline. Questions were sent on 19 Dec. Added for completeness; it was not part of the original submission.
+
+**Name:** Satya Mohan Mosalikanti
+**Role:** Freelance AI developer; builds RAG apps, agents and workflow automation for startups and businesses
+**Company stage:** Freelance / agency work for clients
+**Approximate monthly LLM spend:** Not given; the client pays, and it depends on their requirements and team size
+**Format:** Written answers over LinkedIn messages. Quotes are his words.
+
+**What he said:**
+
+- He picks a model by task: "suppose purpose is research bot and needs elaborate answer or explanation based on document I use gemini model, for coding I use claude and for overall best performance gpt"
+- On who pays: "Api bills are always on client as they use the application I built for them… based on that info we calculate the cost"
+- On RAG cost: "most of the cost come from improper indexing of vector databases if done right costs could be minimal… building proper architecture is most viable factor"
+- On switching: he once moved a self-hosted project from a 37B to a 7B model; "obviously it wasn't that efficient but gave answer faster"
+- On trusting a "save 40%" claim: a founder "would probably ask about the cost for switching the model… and asks the tradeoffs after the change. What are we changing the model for what do we gain and what do we loose."
+
+**Most surprising thing:** "A typical founder would spend more on expensive model if switching means to loose efficiency." Savings alone don't sell a switch; the founder weighs the migration effort and the risk to quality.
+
+**What it would change in the product (not built, came after the deadline):**
+
+- Show an estimated one-time switching cost next to each recommendation, so the saving is a net figure.
+- A pre-build estimate mode for consultants quoting clients, who need costs before anything is running.
+- Third conversation to mention speed, which supports adding latency as the next feature.
